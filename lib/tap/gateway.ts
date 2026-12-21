@@ -9,7 +9,8 @@ import {
   isModelId,
   zoneCenter,
 } from "./catalog";
-import { parseIntent, planningTrace, speedLimit } from "./planners";
+import { proposeWithHostedModel } from "./hosted";
+import { parseIntent, planningTrace, speedLimit, type ParseFailure, type ParsedIntent } from "./planners";
 import { evaluatePolicy } from "./policy";
 import type {
   ActionState,
@@ -176,8 +177,7 @@ function idempotencyKey(
   ].join("|");
 }
 
-export function propose(session: Session): Session {
-  const parsed = parseIntent(session.intent);
+export function propose(session: Session, parsed: ParsedIntent | ParseFailure = parseIntent(session.intent)): Session {
   if ("error" in parsed) {
     return withAudit(
       {
@@ -549,7 +549,13 @@ export function verify(session: Session): Session {
   );
 }
 
-export function runToCompletion(input: RunInput): Session {
+export async function proposeForSession(session: Session): Promise<Session> {
+  if (session.modelId !== "hosted") return propose(session);
+  const parsed = await proposeWithHostedModel(session.intent);
+  return propose(session, parsed);
+}
+
+export async function runToCompletion(input: RunInput): Promise<Session> {
   let session = configure(createSession(), {
     modelId: input.modelId,
     deviceId: input.deviceId,
@@ -557,7 +563,7 @@ export function runToCompletion(input: RunInput): Session {
     intent: input.intent,
     fault: input.fault ?? "none",
   });
-  session = propose(session);
+  session = await proposeForSession(session);
   if (session.state === "failed") return session;
   session = authorize(session);
   if (session.decision?.effect === "deny") return session;
@@ -587,7 +593,7 @@ export function validateRunInput(body: unknown): RunInput | { error: string } {
   const approval = record.approval;
 
   if (typeof modelId !== "string" || !isModelId(modelId)) {
-    return { error: "modelId must be helix or northstar." };
+    return { error: "modelId must be helix, northstar, or hosted." };
   }
   if (typeof deviceId !== "string" || !isDeviceId(deviceId)) {
     return { error: "deviceId must be atlas-arm-1 or meridian-gantry-1." };

@@ -3,6 +3,7 @@ import {
   runToCompletion,
   validateRunInput,
 } from "@/lib/tap/gateway";
+import { hostedModelConfigured } from "@/lib/tap/hosted";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -16,7 +17,13 @@ export async function POST(request: Request) {
   if ("error" in input) {
     return Response.json({ error: input.error }, { status: 400 });
   }
+  if (input.modelId === "hosted" && !hostedModelConfigured()) {
+    return Response.json(
+      { error: "No hosted model is connected to this gateway." },
+      { status: 409 },
+    );
+  }
 
-  const session = runToCompletion(input);
+  const session = await runToCompletion(input);
   return Response.json(publicResult(session));
 }

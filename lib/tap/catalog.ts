@@ -37,6 +37,13 @@ export const MODELS: Record<
     summary:
       "Uses a different planning trace and a slower speed limit, then emits the same TAP action contract.",
   },
+  hosted: {
+    id: "hosted",
+    name: "Hosted model",
+    role: "Connected model",
+    summary:
+      "Asks a configured model to propose the TAP action. The gateway still authorizes, executes, and verifies.",
+  },
 };
 
 export const ACTORS: Record<ActorId, Actor> = {
@@ -109,7 +116,7 @@ export function isZoneId(value: string): value is ZoneId {
 }
 
 export function isModelId(value: string): value is ModelId {
-  return value === "helix" || value === "northstar";
+  return value === "helix" || value === "northstar" || value === "hosted";
 }
 
 export function isDeviceId(value: string): value is DeviceId {

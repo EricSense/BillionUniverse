@@ -13,7 +13,7 @@ export type ActionState =
 
 export type ZoneId = "staging" | "inspection" | "restricted";
 
-export type ModelId = "helix" | "northstar";
+export type ModelId = "helix" | "northstar" | "hosted";
 
 export type DeviceId = "atlas-arm-1" | "meridian-gantry-1";
 

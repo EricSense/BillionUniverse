@@ -50,6 +50,14 @@ export function parseIntent(intent: string): ParsedIntent | ParseFailure {
 
 export function planningTrace(modelId: ModelId, parsed: ParsedIntent): string[] {
   const model = MODELS[modelId];
+  if (modelId === "hosted") {
+    return [
+      "The hosted model proposed a TAP action from the operator intent.",
+      "The gateway accepted the proposal only after it matched the action contract.",
+      "Authorization, device commands, and verification stay with TAP.",
+    ];
+  }
+
   if (parsed.action === "device.status") {
     return modelId === "helix"
       ? [
@@ -83,5 +91,6 @@ export function planningTrace(modelId: ModelId, parsed: ParsedIntent): string[] 
 }
 
 export function speedLimit(modelId: ModelId): number {
+  if (modelId === "hosted") return 0.3;
   return modelId === "helix" ? 0.4 : 0.25;
 }

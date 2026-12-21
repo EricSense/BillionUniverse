@@ -1,20 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CellView } from "@/components/CellView";
 import { ACTORS, DEVICES, MODELS } from "@/lib/tap/catalog";
-import {
-  authorize,
-  beginAction,
-  createSession,
-  decideApproval,
-  dispatch,
-  propose,
-  resetDevice,
-  runToCompletion,
-  step,
-  verify,
-} from "@/lib/tap/gateway";
+import { createSession } from "@/lib/tap/gateway";
 import type {
   ActorId,
   DeviceId,
@@ -62,7 +51,52 @@ export function Console() {
   const [session, setSession] = useState<Session>(() => createSession());
   const [busy, setBusy] = useState(false);
   const [proof, setProof] = useState<ProofRow[] | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [hostedAvailable, setHostedAvailable] = useState(false);
+  const [gatewayError, setGatewayError] = useState<string | null>(null);
   const runId = useRef(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function connect() {
+      try {
+        const [sessionResponse, discoverResponse] = await Promise.all([
+          fetch("/api/tap/session", { method: "POST" }),
+          fetch("/api/tap/discover"),
+        ]);
+        const created = await sessionResponse.json();
+        const catalog = await discoverResponse.json();
+        if (cancelled) return;
+        if (!sessionResponse.ok || !created.session) {
+          setGatewayError("The TAP gateway did not start a session.");
+          return;
+        }
+        setSessionId(created.id);
+        setSession(created.session);
+        setHostedAvailable(Boolean(catalog.hostedModel));
+      } catch {
+        if (!cancelled) setGatewayError("The TAP gateway could not be reached.");
+      }
+    }
+    void connect();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function gateway(op: string, extra: Record<string, unknown> = {}): Promise<Session> {
+    if (!sessionId) throw new Error("The TAP gateway session is not ready.");
+    const response = await fetch(`/api/tap/session/${sessionId}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ op, ...extra }),
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.session) {
+      throw new Error(payload.error || "The TAP gateway rejected the request.");
+    }
+    return payload.session as Session;
+  }
 
   const shownDevice = busy ? session.deviceId : deviceId;
   const world = session.worlds[shownDevice];
@@ -77,128 +111,182 @@ export function Console() {
     setBusy(true);
     let current = start;
 
-    if (!fromApproval) {
-      current = propose(current);
+    try {
+      if (!fromApproval) {
+        current = await gateway("propose");
+        if (!alive()) return;
+        setSession(current);
+        await wait(480);
+        if (current.state === "failed") {
+          setBusy(false);
+          return;
+        }
+        current = await gateway("authorize");
+        if (!alive()) return;
+        setSession(current);
+        await wait(480);
+        if (current.approval === "pending" || current.state === "failed") {
+          setBusy(false);
+          return;
+        }
+      }
+
+      current = await gateway("dispatch");
       if (!alive()) return;
       setSession(current);
-      await wait(480);
-      if (current.state === "failed") {
-        setBusy(false);
-        return;
+      await wait(280);
+
+      while (
+        alive() &&
+        !current.executionComplete &&
+        current.state !== "aborted" &&
+        current.state !== "failed" &&
+        current.state !== "succeeded"
+      ) {
+        current = await gateway("step");
+        setSession(current);
+        await wait(640);
       }
-      current = authorize(current);
+
       if (!alive()) return;
-      setSession(current);
-      await wait(480);
-      if (current.approval === "pending" || current.state === "failed") {
-        setBusy(false);
-        return;
+      if (!current.replayed) {
+        current = await gateway("verify");
       }
-    }
-
-    current = dispatch(current);
-    if (!alive()) return;
-    setSession(current);
-    await wait(280);
-
-    while (
-      alive() &&
-      !current.executionComplete &&
-      current.state !== "aborted" &&
-      current.state !== "failed" &&
-      current.state !== "succeeded"
-    ) {
-      current = step(current);
       setSession(current);
-      await wait(640);
+    } catch (error) {
+      setGatewayError(error instanceof Error ? error.message : "The TAP gateway failed.");
     }
-
-    if (!alive()) return;
-    if (!current.replayed) {
-      current = verify(current);
-    }
-    setSession(current);
     setBusy(false);
   }
 
   function startRun(next?: { modelId?: ModelId; deviceId?: DeviceId; restore?: boolean }) {
-    if (busy) return;
+    if (busy || !sessionId) return;
     const chosenModel = next?.modelId ?? modelId;
     const chosenDevice = next?.deviceId ?? deviceId;
     setModelId(chosenModel);
     setDeviceId(chosenDevice);
     setProof(null);
-    const base = next?.restore ? resetDevice(session, chosenDevice) : session;
-    const started = beginAction(base, {
-      modelId: chosenModel,
-      deviceId: chosenDevice,
-      actorId,
-      intent,
-      fault,
-    });
-    setSession(started);
-    void play(started, false);
+    setGatewayError(null);
+    void (async () => {
+      try {
+        const started = await gateway("begin", {
+          modelId: chosenModel,
+          deviceId: chosenDevice,
+          actorId,
+          intent,
+          fault,
+          restore: Boolean(next?.restore),
+        });
+        setSession(started);
+        await play(started, false);
+      } catch (error) {
+        setGatewayError(error instanceof Error ? error.message : "The TAP gateway failed.");
+        setBusy(false);
+      }
+    })();
   }
 
   function onApproval(approved: boolean) {
-    const next = decideApproval(session, approved);
-    setSession(next);
-    if (approved) void play(next, true);
+    void (async () => {
+      try {
+        const next = await gateway(approved ? "approve" : "reject");
+        setSession(next);
+        if (approved) await play(next, true);
+      } catch (error) {
+        setGatewayError(error instanceof Error ? error.message : "The TAP gateway failed.");
+      }
+    })();
   }
 
   function reset() {
     runId.current += 1;
     setBusy(false);
     setProof(null);
-    setSession(createSession());
+    setGatewayError(null);
+    setModelId("helix");
+    setDeviceId("atlas-arm-1");
+    setActorId("agent.warehouse");
+    setIntent(PRESETS[0].intent);
+    setFault("none");
+    void (async () => {
+      try {
+        const next = await gateway("reset");
+        setSession(next);
+      } catch {
+        setSession(createSession());
+      }
+    })();
+  }
+
+  async function runProofCase(body: Record<string, unknown>) {
+    const response = await fetch("/api/tap/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "The interchange proof failed.");
+    return payload as {
+      proposal: Session["proposal"];
+      decision: Session["decision"];
+      verification: Session["verification"];
+      vendorCommands: Array<{ dialect: string }>;
+      world: { zone: string };
+    };
   }
 
   function proveInterchange() {
     if (busy) return;
     const task = "Move tote T-17 from staging to inspection";
-    const rows: ProofRow[] = [];
-    for (const model of ["helix", "northstar"] as ModelId[]) {
-      for (const deviceKey of ["atlas-arm-1", "meridian-gantry-1"] as DeviceId[]) {
-        const result = runToCompletion({
-          modelId: model,
-          deviceId: deviceKey,
-          actorId: "agent.warehouse",
+    void (async () => {
+      try {
+        const rows: ProofRow[] = [];
+        for (const model of ["helix", "northstar"] as ModelId[]) {
+          for (const deviceKey of ["atlas-arm-1", "meridian-gantry-1"] as DeviceId[]) {
+            const result = await runProofCase({
+              modelId: model,
+              deviceId: deviceKey,
+              actorId: "agent.warehouse",
+              intent: task,
+            });
+            rows.push({
+              model: MODELS[model].name,
+              device: DEVICES[deviceKey].name,
+              actor: "Warehouse agent",
+              action: `${result.proposal?.action.name} → ${result.proposal?.action.parameters.destination}`,
+              dialect: result.vendorCommands[0]?.dialect ?? "none",
+              decision: result.decision?.code ?? "none",
+              verification: result.verification?.outcome ?? "none",
+              zone: result.world.zone,
+              commands: result.vendorCommands.length,
+            });
+          }
+        }
+        const denied = await runProofCase({
+          modelId: "helix",
+          deviceId: "atlas-arm-1",
+          actorId: "agent.visitor",
           intent: task,
         });
         rows.push({
-          model: MODELS[model].name,
-          device: DEVICES[deviceKey].name,
-          actor: "Warehouse agent",
-          action: `${result.proposal?.action.name} → ${result.proposal?.action.parameters.destination}`,
-          dialect: result.frames[0]?.command.dialect ?? "none",
-          decision: result.decision?.code ?? "none",
-          verification: result.verification?.outcome ?? "none",
-          zone: result.worlds[deviceKey].objectZone,
-          commands: result.frames.length,
+          model: "Helix",
+          device: "Atlas Arm",
+          actor: "Visitor agent",
+          action: "object.relocate → inspection",
+          dialect: "none issued",
+          decision: denied.decision?.code ?? "none",
+          verification: "not run",
+          zone: denied.world.zone,
+          commands: denied.vendorCommands.length,
         });
+        setProof(rows);
+      } catch (error) {
+        setGatewayError(error instanceof Error ? error.message : "The interchange proof failed.");
       }
-    }
-    const denied = runToCompletion({
-      modelId: "helix",
-      deviceId: "atlas-arm-1",
-      actorId: "agent.visitor",
-      intent: task,
-    });
-    rows.push({
-      model: "Helix",
-      device: "Atlas Arm",
-      actor: "Visitor agent",
-      action: "object.relocate → inspection",
-      dialect: "none issued",
-      decision: denied.decision?.code ?? "none",
-      verification: "not run",
-      zone: denied.worlds["atlas-arm-1"].objectZone,
-      commands: denied.frames.length,
-    });
-    setProof(rows);
+    })();
   }
 
-  const otherModel: ModelId = modelId === "helix" ? "northstar" : "helix";
+  const otherModel: ModelId = modelId === "northstar" ? "helix" : "northstar";
   const otherDevice: DeviceId = deviceId === "atlas-arm-1" ? "meridian-gantry-1" : "atlas-arm-1";
   const canSwap = !busy && session.state !== "idle" && session.approval !== "pending";
 
@@ -249,7 +337,9 @@ export function Console() {
 
           <fieldset>
             <legend>Model</legend>
-            {(Object.keys(MODELS) as ModelId[]).map((id) => (
+            {(Object.keys(MODELS) as ModelId[])
+              .filter((id) => id !== "hosted" || hostedAvailable)
+              .map((id) => (
               <label key={id} className={modelId === id ? "choice active" : "choice"}>
                 <input
                   type="radio"
@@ -331,7 +421,7 @@ export function Console() {
             <button
               type="button"
               className="primary"
-              disabled={busy || session.approval === "pending"}
+              disabled={busy || !sessionId || session.approval === "pending"}
               onClick={() => startRun()}
             >
               {busy ? "Running through TAP" : "Run through TAP"}
@@ -342,7 +432,10 @@ export function Console() {
           </div>
           <p className="fine">
             {actor.name} is the requesting identity. The selected model only
-            proposes. Reference models stand in for hosted models in this sandbox.
+            proposes. The gateway authorizes and verifies on the server.
+            {hostedAvailable
+              ? " A hosted model is connected."
+              : " Helix and Northstar are the reference models in this prototype."}
           </p>
         </section>
 
@@ -412,6 +505,7 @@ export function Console() {
           ) : null}
 
           {session.error ? <p className="error-banner">{session.error}</p> : null}
+          {gatewayError ? <p className="error-banner">{gatewayError}</p> : null}
 
           <div className="swap">
             <button
@@ -529,6 +623,19 @@ export function Console() {
               <pre>{JSON.stringify(session.proposal, null, 2)}</pre>
             </details>
           ) : null}
+
+          <h2>Audit</h2>
+          {session.audit.length ? (
+            <ol className="trace">
+              {session.audit.map((event) => (
+                <li key={event.seq}>
+                  {event.state}: {event.message}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="muted">The gateway records each decision here.</p>
+          )}
         </section>
       </div>
 

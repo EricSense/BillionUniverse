@@ -78,7 +78,8 @@ export default function ProtocolPage() {
           gateway used by the console. Send <code>modelId</code>,{" "}
           <code>deviceId</code>, <code>actorId</code>, and <code>intent</code>.
           Restricted-bay moves also need <code>approval</code> set to{" "}
-          <code>approve</code> or <code>reject</code>.
+          <code>approve</code> or <code>reject</code>. Session stepping is
+          documented on the Developers page.
         </p>
 
         <h2>Safety boundary</h2>

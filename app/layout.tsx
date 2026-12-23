@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "TouchAI · TAP Gateway",
+  title: "Billion Universe · Reach",
   description:
-    "A demonstration of TouchAI: neutral infrastructure that lets models propose actions and lets TAP authorize, execute, and verify them on different machines.",
+    "Billion Universe is a universal gateway between human intention and the capabilities of the world. Reach returns a verified outcome.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

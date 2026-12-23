@@ -1,16 +1,5 @@
-import { AuthGate } from "@/components/AuthGate";
-import { Console } from "@/components/Console";
-import { Header } from "@/components/Header";
+import { ReachApp } from "@/components/ReachApp";
 
 export default function HomePage() {
-  return (
-    <>
-      <Header active="console" />
-      <main className="shell">
-        <AuthGate>
-          <Console />
-        </AuthGate>
-      </main>
-    </>
-  );
+  return <ReachApp />;
 }

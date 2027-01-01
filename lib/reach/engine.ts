@@ -3,7 +3,7 @@ import { execute } from "./execution";
 import { planIntention } from "./intelligence";
 import { readIntention } from "./interface";
 import { connect } from "./network";
-import { PEOPLE, SERVICES, personById, startingWorld } from "./universe";
+import { PEOPLE, SERVICES, personById, snapshot, startingWorld } from "./universe";
 import { verify } from "./verification";
 import type {
   DigitalWorld,
@@ -77,8 +77,9 @@ export function reach(
   const intention = readIntention(rawIntention);
   const plan = planIntention(intention);
   const service = discover(plan);
+  const before = snapshot(state.world, plan.operation);
 
-  if (!intention || !plan.operation || !service) {
+  if (!intention || !plan.operation || !service || (plan.operation === "change-notice" && !plan.target)) {
     const result = outcome({
       personId: person.id,
       personName: person.name,
@@ -89,12 +90,15 @@ export function reach(
         { name: "connect", ok: false, detail: "No connection was opened." },
         { name: "execute", ok: false, detail: "Nothing was executed." },
         { name: "return", ok: false, detail: "Nothing came back." },
-        { name: "verify", ok: false, detail: "The intention remains unanswered." },
+        { name: "verify", ok: false, detail: "The change remains unanswered." },
       ]),
       status: "unknown",
-      accountable: "This universe could not find a capability for that intention. Nothing changed.",
+      accountable: "This universe could not find a capability for that change. Nothing changed.",
       returned: "Nothing came back.",
       permissionUsed: "none",
+      found: "No capability was found.",
+      before,
+      after: before,
       changed: false,
     });
     return {
@@ -114,15 +118,18 @@ export function reach(
         plan,
         steps: steps([
           { name: "discover", ok: true, detail: `Found ${service.name}.` },
-          { name: "connect", ok: false, detail: "A restricted reach is already waiting." },
+          { name: "connect", ok: false, detail: "A restricted change is already waiting." },
           { name: "execute", ok: false, detail: "Nothing was executed." },
           { name: "return", ok: false, detail: "Nothing came back." },
           { name: "verify", ok: true, detail: "Permission was required before proceeding." },
         ]),
         status: "denied",
-        accountable: "A restricted archive request is already waiting for the keeper. Nothing changed.",
+        accountable: "A restricted archive change is already waiting for the keeper. Nothing changed.",
         returned: "Nothing came back.",
         permissionUsed: "none",
+        found: service.name,
+        before,
+        after: before,
         changed: false,
       });
       return {
@@ -144,9 +151,12 @@ export function reach(
         { name: "verify", ok: true, detail: "Permission was required before proceeding." },
       ]),
       status: "pending",
-      accountable: "Permission was required before proceeding. The archive stayed closed.",
+      accountable: "Permission was required before this change. The archive stayed closed.",
       returned: "Nothing came back yet.",
       permissionUsed: connection.permissionUsed,
+      found: service.name,
+      before,
+      after: before,
       changed: false,
     });
     return { state: remember({ ...state, pending: result }, result), outcome: result };
@@ -169,6 +179,9 @@ export function reach(
       accountable: `${connection.detail} Nothing changed.`,
       returned: "Nothing came back.",
       permissionUsed: connection.permissionUsed,
+      found: service.name,
+      before,
+      after: before,
       changed: false,
     });
     return {
@@ -177,7 +190,15 @@ export function reach(
     };
   }
 
-  return finish(state, person, intention, plan, service.name, connection.permissionUsed, connection.detail);
+  return finish(
+    state,
+    person,
+    intention,
+    plan,
+    service.name,
+    connection.permissionUsed,
+    connection.detail,
+  );
 }
 
 function finish(
@@ -190,8 +211,10 @@ function finish(
   connectDetail: string,
   existingId?: string,
 ): { state: UniverseState; outcome: ReachOutcome } {
+  const before = snapshot(state.world, plan.operation);
   const execution = execute(state.world, plan);
   const verification = verify(plan, execution, execution.world);
+  const after = snapshot(execution.world, plan.operation);
   const result = outcome({
     id: existingId,
     personId: person.id,
@@ -213,6 +236,9 @@ function finish(
     accountable: verification.detail,
     returned: execution.returned,
     permissionUsed,
+    found: serviceName,
+    before,
+    after,
     changed: execution.changed,
   });
 
@@ -246,11 +272,12 @@ export function decideReach(
       ...pending,
       steps: [
         ...pending.steps.filter((step) => step.name !== "verify"),
-        { name: "verify", ok: true, detail: `${person.name} refused the restricted reach.` },
+        { name: "verify", ok: true, detail: `${person.name} refused the restricted change.` },
       ],
       status: "denied",
-      accountable: `${person.name} refused the restricted reach. The archive stayed closed.`,
+      accountable: `${person.name} refused the restricted change. The archive stayed closed.`,
       returned: "Nothing came back.",
+      after: pending.before,
       changed: false,
     };
     return { state: remember({ ...state, pending: null }, result), outcome: result };

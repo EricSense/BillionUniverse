@@ -1,4 +1,4 @@
-import { createUniverse, decideReach, reach, viewOf, type UniverseState } from "./engine";
+import { createUniverse, decideReach, reach, resetIds, viewOf, type UniverseState } from "./engine";
 import { isPersonId } from "./universe";
 import type { PersonId, UniverseView } from "./types";
 
@@ -23,6 +23,7 @@ export function readUniverse(): UniverseView {
 }
 
 export function resetUniverse(): UniverseView {
+  resetIds();
   return save(createUniverse());
 }
 
@@ -34,10 +35,10 @@ export function submitAsk(
     return { universe: readUniverse(), error: "personId must be mira, ken, or ruth." };
   }
   if (typeof ask !== "string" || ask.trim().length === 0) {
-    return { universe: readUniverse(), error: "Express an intention." };
+    return { universe: readUniverse(), error: "Express the change you want." };
   }
   if (ask.length > 280) {
-    return { universe: readUniverse(), error: "Keep the intention to 280 characters." };
+    return { universe: readUniverse(), error: "Keep the change to 280 characters." };
   }
   const next = reach(state(), personId, ask);
   return { universe: save(next.state) };

@@ -2,7 +2,7 @@
   "name": "billion-universe",
   "version": "0.1.0",
   "private": true,
-  "description": "Billion Universe is Reach. A person asks for something beyond their screen, and the result comes back.",
+  "description": "Billion Universe is Reach. A person asks for a change beyond their screen, and what actually changed comes back.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

@@ -80,7 +80,7 @@ h1 {
 
 .lede,
 .tagline {
-  max-width: 640px;
+  max-width: 680px;
   margin: 0;
   color: var(--muted);
   font-size: 18px;
@@ -102,9 +102,11 @@ h1 {
 .result-panel,
 .universe,
 .pending,
+.history,
 .readings article,
 .services article,
-.layers article {
+.layers article,
+.delta article {
   background: rgba(16, 36, 61, 0.88);
   border: 1px solid var(--line);
   border-radius: 20px;
@@ -112,7 +114,8 @@ h1 {
 
 .ask-panel,
 .result-panel,
-.universe {
+.universe,
+.history {
   padding: 20px;
 }
 
@@ -147,7 +150,10 @@ button[type="submit"],
 .readings p,
 .services p,
 .layers p,
-.permission {
+.delta p,
+.facts dd,
+.history span,
+.history em {
   color: var(--muted);
 }
 
@@ -224,15 +230,78 @@ button[type="submit"],
   color: var(--bad);
 }
 
+.status {
+  display: inline-block;
+  margin: 12px 0 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--gold);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.status-completed,
+.status-retrieved,
+.status-confirmed {
+  color: var(--ok);
+  border-color: rgba(143, 214, 176, 0.4);
+}
+
+.status-denied,
+.status-failed,
+.status-unknown {
+  color: var(--bad);
+  border-color: rgba(240, 163, 154, 0.4);
+}
+
 .accountable {
   margin: 14px 0 8px;
   font-size: 20px;
   line-height: 1.4;
 }
 
-.returned {
+.facts {
+  display: grid;
+  gap: 10px;
   margin: 0 0 16px;
-  color: var(--paper);
+}
+
+.facts div {
+  display: grid;
+  gap: 2px;
+}
+
+.facts dt {
+  color: var(--gold);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.delta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.delta article {
+  padding: 12px;
+}
+
+.delta h3 {
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+
+.delta p {
+  margin: 0;
 }
 
 .steps {
@@ -261,11 +330,8 @@ button[type="submit"],
   color: var(--bad);
 }
 
-.permission {
-  margin: 14px 0 0;
-}
-
-.universe {
+.universe,
+.history {
   margin-top: 18px;
 }
 
@@ -285,7 +351,6 @@ button[type="submit"],
 .readings,
 .layers {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
 }
 
@@ -293,9 +358,9 @@ button[type="submit"],
   grid-template-columns: repeat(5, 1fr);
 }
 
-.readings,
-.layers {
+.readings {
   margin-top: 10px;
+  grid-template-columns: repeat(5, 1fr);
 }
 
 .layers {
@@ -310,6 +375,26 @@ button[type="submit"],
   min-height: 110px;
 }
 
+.history ol {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.history li {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.history em {
+  font-style: normal;
+  font-size: 13px;
+}
+
 @media (max-width: 840px) {
   h1 {
     font-size: 40px;
@@ -320,7 +405,8 @@ button[type="submit"],
   .services,
   .readings,
   .layers,
-  .universe-head {
+  .universe-head,
+  .delta {
     grid-template-columns: 1fr;
     display: grid;
   }

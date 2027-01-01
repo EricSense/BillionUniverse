@@ -1,52 +1,78 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createUniverse, decideReach, reach, resetIds } from "@/lib/reach/engine";
 import { planIntention } from "@/lib/reach/intelligence";
+import { CLOSED_NOTICE, OPEN_NOTICE } from "@/lib/reach/universe";
 
-describe("Digital Reach", () => {
+describe("Billion Universe change", () => {
   beforeEach(() => {
     resetIds();
   });
 
-  it("reads the public notice and confirms the posted rule", () => {
+  it("changes the public notice and verifies the new text", () => {
     const start = createUniverse();
-    const { outcome } = reach(start, "ken", "Read the notice");
+    const { outcome, state } = reach(
+      start,
+      "mira",
+      "Change the notice to say the harbor is open",
+    );
+    expect(outcome.status).toBe("completed");
+    expect(outcome.changed).toBe(true);
+    expect(outcome.before).toBe(CLOSED_NOTICE);
+    expect(outcome.after).toBe(OPEN_NOTICE);
+    expect(state.world.notice).toBe(OPEN_NOTICE);
+    expect(outcome.permissionUsed).toBe("service-change");
+    expect(outcome.found).toBe("Notice board");
+  });
+
+  it("files the inspection report and confirms the library state", () => {
+    const { outcome, state } = reach(createUniverse(), "mira", "File the inspection report");
+    expect(outcome.status).toBe("completed");
+    expect(outcome.changed).toBe(true);
+    expect(state.world.report.filed).toBe(true);
+    expect(outcome.after).toBe("DOC-19 is filed.");
+  });
+
+  it("releases order 1842 and returns the ledger change", () => {
+    const { outcome, state } = reach(createUniverse(), "mira", "Release order 1842");
+    expect(outcome.status).toBe("completed");
+    expect(state.world.order.status).toBe("released");
+    expect(outcome.returned).toContain("released");
+  });
+
+  it("records the March ledger total against an independent sum", () => {
+    const { outcome, state } = reach(createUniverse(), "mira", "Record the March ledger total");
+    expect(outcome.status).toBe("completed");
+    expect(state.world.recordedTotal).toBe(130);
+    expect(outcome.returned).toBe("March ledger total is recorded as 130.");
+  });
+
+  it("reads the public notice without changing the universe", () => {
+    const start = createUniverse();
+    const { outcome, state } = reach(start, "ken", "Read the notice");
     expect(outcome.status).toBe("confirmed");
     expect(outcome.returned).toBe(start.world.notice);
+    expect(outcome.changed).toBe(false);
     expect(outcome.permissionUsed).toBe("public-read");
-    expect(outcome.steps.map((step) => step.name)).toEqual([
-      "discover",
-      "connect",
-      "execute",
-      "return",
-      "verify",
-    ]);
+    expect(state.world).toEqual(start.world);
   });
 
   it("retrieves the inspection report and verifies the file", () => {
     const { outcome } = reach(createUniverse(), "mira", "Retrieve the inspection report");
     expect(outcome.status).toBe("retrieved");
     expect(outcome.returned).toContain("DOC-19");
-    expect(outcome.accountable).toContain("requested file was retrieved");
+    expect(outcome.changed).toBe(false);
   });
 
-  it("looks up order 1842 and returns the ledger record", () => {
-    const { outcome } = reach(createUniverse(), "mira", "Look up order 1842");
-    expect(outcome.status).toBe("confirmed");
-    expect(outcome.returned).toContain("packed");
-    expect(outcome.returned).toContain("North pier");
-  });
-
-  it("totals the March ledger on the compute mill", () => {
-    const { outcome } = reach(createUniverse(), "mira", "Total the March ledger");
-    expect(outcome.status).toBe("confirmed");
-    expect(outcome.returned).toBe("March ledger total is 130.");
-  });
-
-  it("denies Ken a service he is not allowed to use", () => {
+  it("denies Ken a change he is not allowed to make", () => {
     const start = createUniverse();
-    const { outcome, state } = reach(start, "ken", "Retrieve the inspection report");
+    const { outcome, state } = reach(
+      start,
+      "ken",
+      "Change the notice to say the harbor is open",
+    );
     expect(outcome.status).toBe("denied");
-    expect(outcome.returned).toBe("Nothing came back.");
+    expect(outcome.changed).toBe(false);
+    expect(outcome.accountable).toContain("Nothing changed");
     expect(state.world).toEqual(start.world);
   });
 
@@ -54,6 +80,7 @@ describe("Digital Reach", () => {
     const asked = reach(createUniverse(), "mira", "Open the restricted archive");
     expect(asked.outcome.status).toBe("pending");
     expect(asked.state.world.archive.open).toBe(false);
+    expect(asked.outcome.changed).toBe(false);
     expect(asked.outcome.accountable).toContain("Permission was required");
 
     expect(() => decideReach(asked.state, "mira", asked.outcome.id, true)).toThrow(
@@ -62,8 +89,9 @@ describe("Digital Reach", () => {
 
     const approved = decideReach(asked.state, "ruth", asked.outcome.id, true);
     expect(approved.outcome.status).toBe("completed");
+    expect(approved.outcome.changed).toBe(true);
     expect(approved.state.world.archive.open).toBe(true);
-    expect(approved.outcome.returned).toContain("outbound release 19-A");
+    expect(approved.outcome.after).toBe("The restricted archive is open.");
     expect(approved.state.outcomes.filter((item) => item.id === asked.outcome.id)).toHaveLength(1);
   });
 
@@ -71,20 +99,37 @@ describe("Digital Reach", () => {
     const asked = reach(createUniverse(), "mira", "Open the restricted archive");
     const refused = decideReach(asked.state, "ruth", asked.outcome.id, false);
     expect(refused.outcome.status).toBe("denied");
+    expect(refused.outcome.changed).toBe(false);
     expect(refused.state.world.archive.open).toBe(false);
     expect(refused.outcome.accountable).toContain("stayed closed");
   });
 
-  it("returns unknown when no digital capability matches", () => {
+  it("returns unknown when no capability can carry the change", () => {
     const start = createUniverse();
-    const { outcome, state } = reach(start, "mira", "Find a tide table for Europa");
+    const { outcome, state } = reach(start, "mira", "Change the tides on Europa");
     expect(outcome.status).toBe("unknown");
     expect(outcome.accountable).toContain("Nothing changed");
     expect(state.world).toEqual(start.world);
   });
 
-  it("plans a retrieve separately from a notice read", () => {
+  it("reports that a repeated change is already true", () => {
+    const first = reach(
+      createUniverse(),
+      "mira",
+      "Change the notice to say the harbor is open",
+    );
+    const second = reach(first.state, "mira", "Change the notice to say the harbor is open");
+    expect(second.outcome.status).toBe("confirmed");
+    expect(second.outcome.changed).toBe(false);
+    expect(second.state.world.notice).toBe(OPEN_NOTICE);
+  });
+
+  it("plans a notice change separately from a notice read", () => {
     expect(planIntention("Read the notice").operation).toBe("read-notice");
+    expect(planIntention("Change the notice to say the harbor is open").operation).toBe(
+      "change-notice",
+    );
+    expect(planIntention("File the inspection report").operation).toBe("file-report");
     expect(planIntention("Retrieve the inspection report").operation).toBe("retrieve-report");
   });
 });

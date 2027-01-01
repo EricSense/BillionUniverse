@@ -9,9 +9,13 @@ export type ServiceId =
 
 export type Operation =
   | "read-notice"
+  | "change-notice"
   | "retrieve-report"
+  | "file-report"
   | "lookup-order"
+  | "release-order"
   | "sum-ledger"
+  | "record-total"
   | "open-archive";
 
 export type OutcomeStatus =
@@ -51,6 +55,7 @@ export interface DigitalWorld {
     id: string;
     title: string;
     body: string;
+    filed: boolean;
   };
   order: {
     id: string;
@@ -58,6 +63,7 @@ export interface DigitalWorld {
     destination: string;
   };
   ledger: LedgerLine[];
+  recordedTotal: number | null;
   archive: {
     title: string;
     body: string;
@@ -69,6 +75,7 @@ export interface Plan {
   operation: Operation | null;
   serviceId: ServiceId | null;
   summary: string;
+  target: string | null;
 }
 
 export interface StepRecord {
@@ -88,6 +95,9 @@ export interface ReachOutcome {
   accountable: string;
   returned: string;
   permissionUsed: string;
+  found: string;
+  before: string;
+  after: string;
   changed: boolean;
 }
 

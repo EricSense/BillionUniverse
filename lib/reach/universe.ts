@@ -1,4 +1,4 @@
-import type { DigitalService, DigitalWorld, Person, PersonId } from "./types";
+import type { DigitalService, DigitalWorld, Operation, Person, PersonId } from "./types";
 
 export const PEOPLE: Person[] = [
   {
@@ -32,8 +32,8 @@ export const SERVICES: DigitalService[] = [
     id: "notice-board",
     name: "Notice board",
     kind: "information",
-    summary: "Public information posted for anyone allowed to read.",
-    aliases: ["notice", "notice board", "rule"],
+    summary: "Public information that can be read, and changed only with permission.",
+    aliases: ["notice", "notice board", "harbor"],
   },
   {
     id: "public-library",
@@ -46,15 +46,15 @@ export const SERVICES: DigitalService[] = [
     id: "order-ledger",
     name: "Order ledger",
     kind: "database",
-    summary: "A database of orders.",
+    summary: "A database of orders that can be looked up or released.",
     aliases: ["order 1842", "order", "ledger lookup", "1842"],
   },
   {
     id: "compute-mill",
     name: "Compute mill",
     kind: "compute",
-    summary: "A remote computer that can total the March ledger.",
-    aliases: ["march ledger", "compute", "total", "sum", "add the march"],
+    summary: "A remote computer that can total the March ledger and record the result.",
+    aliases: ["march ledger", "compute", "total", "sum", "record"],
   },
   {
     id: "restricted-archive",
@@ -65,13 +65,17 @@ export const SERVICES: DigitalService[] = [
   },
 ];
 
+export const OPEN_NOTICE = "The harbor is open.";
+export const CLOSED_NOTICE = "The harbor is closed until inspection.";
+
 export function startingWorld(): DigitalWorld {
   return {
-    notice: "A retrieved document is complete only when the library confirms the file.",
+    notice: CLOSED_NOTICE,
     report: {
       id: "DOC-19",
       title: "Inspection report",
       body: "Seal checked. Crate released to outbound.",
+      filed: false,
     },
     order: {
       id: "1842",
@@ -83,6 +87,7 @@ export function startingWorld(): DigitalWorld {
       { item: "crane time", amount: 75 },
       { item: "seal check", amount: 15 },
     ],
+    recordedTotal: null,
     archive: {
       title: "Restricted archive",
       body: "Keeper copy: outbound release 19-A.",
@@ -105,4 +110,36 @@ export function serviceById(id: string): DigitalService | undefined {
 
 export function ledgerTotal(world: DigitalWorld): number {
   return world.ledger.reduce((sum, line) => sum + line.amount, 0);
+}
+
+export function noticeFromIntention(intention: string): string | null {
+  const match = intention.match(/change the notice to say\s+(.+)/i);
+  if (!match) return null;
+  const raw = match[1].trim().replace(/[.]+$/, "");
+  if (!raw) return null;
+  const text = raw.charAt(0).toUpperCase() + raw.slice(1);
+  return `${text}.`;
+}
+
+export function snapshot(world: DigitalWorld, operation: Operation | null): string {
+  if (operation === "read-notice" || operation === "change-notice") {
+    return world.notice;
+  }
+  if (operation === "retrieve-report" || operation === "file-report") {
+    return world.report.filed
+      ? `${world.report.id} is filed.`
+      : `${world.report.id} is unfiled.`;
+  }
+  if (operation === "lookup-order" || operation === "release-order") {
+    return `Order ${world.order.id} is ${world.order.status} for ${world.order.destination}.`;
+  }
+  if (operation === "sum-ledger" || operation === "record-total") {
+    return world.recordedTotal === null
+      ? "The March ledger total is unrecorded."
+      : `The March ledger total is recorded as ${world.recordedTotal}.`;
+  }
+  if (operation === "open-archive") {
+    return world.archive.open ? "The restricted archive is open." : "The restricted archive is closed.";
+  }
+  return "The universe stayed as it was.";
 }

@@ -1,4 +1,4 @@
-import { createUniverse, decideReach, reach, resetIds, viewOf, type UniverseState } from "./engine";
+import { createUniverse, decideReach, reach, viewOf, type UniverseState } from "./engine";
 import { isPersonId } from "./universe";
 import type { PersonId, UniverseView } from "./types";
 
@@ -9,6 +9,12 @@ const globalStore = globalThis as typeof globalThis & {
 function state(): UniverseState {
   if (!globalStore.__billionUniverse) {
     globalStore.__billionUniverse = createUniverse();
+  }
+  if (typeof globalStore.__billionUniverse.sequence !== "number") {
+    globalStore.__billionUniverse = {
+      ...globalStore.__billionUniverse,
+      sequence: globalStore.__billionUniverse.outcomes.length,
+    };
   }
   return globalStore.__billionUniverse;
 }
@@ -23,7 +29,6 @@ export function readUniverse(): UniverseView {
 }
 
 export function resetUniverse(): UniverseView {
-  resetIds();
   return save(createUniverse());
 }
 

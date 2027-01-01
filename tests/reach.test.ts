@@ -1,12 +1,9 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { createUniverse, decideReach, reach, resetIds } from "@/lib/reach/engine";
+import { describe, expect, it } from "vitest";
+import { createUniverse, decideReach, reach } from "@/lib/reach/engine";
 import { planIntention } from "@/lib/reach/intelligence";
 import { CLOSED_NOTICE, OPEN_NOTICE } from "@/lib/reach/universe";
 
 describe("Billion Universe change", () => {
-  beforeEach(() => {
-    resetIds();
-  });
 
   it("changes the public notice and verifies the new text", () => {
     const start = createUniverse();
@@ -122,6 +119,14 @@ describe("Billion Universe change", () => {
     expect(second.outcome.status).toBe("confirmed");
     expect(second.outcome.changed).toBe(false);
     expect(second.state.world.notice).toBe(OPEN_NOTICE);
+  });
+
+  it("keeps a unique id for every recorded change", () => {
+    const first = reach(createUniverse(), "mira", "File the inspection report");
+    const second = reach(first.state, "mira", "Change the tides on Europa");
+    expect(first.outcome.id).toBe("reach_0001");
+    expect(second.outcome.id).toBe("reach_0002");
+    expect(second.state.outcomes.map((item) => item.id)).toEqual(["reach_0002", "reach_0001"]);
   });
 
   it("plans a notice change separately from a notice read", () => {

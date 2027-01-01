@@ -14,21 +14,11 @@ import type {
   UniverseView,
 } from "./types";
 
-let sequence = 0;
-
-export function resetIds(): void {
-  sequence = 0;
-}
-
-function nextId(): string {
-  sequence += 1;
-  return `reach_${String(sequence).padStart(4, "0")}`;
-}
-
 export interface UniverseState {
   world: DigitalWorld;
   outcomes: ReachOutcome[];
   pending: ReachOutcome | null;
+  sequence: number;
 }
 
 export function createUniverse(): UniverseState {
@@ -36,6 +26,7 @@ export function createUniverse(): UniverseState {
     world: startingWorld(),
     outcomes: [],
     pending: null,
+    sequence: 0,
   };
 }
 
@@ -49,6 +40,14 @@ export function viewOf(state: UniverseState): UniverseView {
   };
 }
 
+function takeId(state: UniverseState): { state: UniverseState; id: string } {
+  const sequence = state.sequence + 1;
+  return {
+    state: { ...state, sequence },
+    id: `reach_${String(sequence).padStart(4, "0")}`,
+  };
+}
+
 function remember(state: UniverseState, outcome: ReachOutcome): UniverseState {
   const withoutSame = state.outcomes.filter((item) => item.id !== outcome.id);
   return {
@@ -58,8 +57,8 @@ function remember(state: UniverseState, outcome: ReachOutcome): UniverseState {
   };
 }
 
-function outcome(partial: Omit<ReachOutcome, "id"> & { id?: string }): ReachOutcome {
-  return { ...partial, id: partial.id ?? nextId() };
+function outcome(id: string, partial: Omit<ReachOutcome, "id">): ReachOutcome {
+  return { ...partial, id };
 }
 
 function steps(records: StepRecord[]): StepRecord[] {
@@ -74,13 +73,17 @@ export function reach(
   const person = personById(personId);
   if (!person) throw new Error("Unknown person.");
 
+  const taken = takeId(state);
+  state = taken.state;
+  const id = taken.id;
+
   const intention = readIntention(rawIntention);
   const plan = planIntention(intention);
   const service = discover(plan);
   const before = snapshot(state.world, plan.operation);
 
   if (!intention || !plan.operation || !service || (plan.operation === "change-notice" && !plan.target)) {
-    const result = outcome({
+    const result = outcome(id, {
       personId: person.id,
       personName: person.name,
       intention: intention || rawIntention,
@@ -111,7 +114,7 @@ export function reach(
 
   if (connection.needsApproval) {
     if (state.pending) {
-      const result = outcome({
+      const result = outcome(id, {
         personId: person.id,
         personName: person.name,
         intention,
@@ -138,7 +141,7 @@ export function reach(
       };
     }
 
-    const result = outcome({
+    const result = outcome(id, {
       personId: person.id,
       personName: person.name,
       intention,
@@ -163,7 +166,7 @@ export function reach(
   }
 
   if (!connection.established) {
-    const result = outcome({
+    const result = outcome(id, {
       personId: person.id,
       personName: person.name,
       intention,
@@ -198,6 +201,7 @@ export function reach(
     service.name,
     connection.permissionUsed,
     connection.detail,
+    id,
   );
 }
 
@@ -211,12 +215,13 @@ function finish(
   connectDetail: string,
   existingId?: string,
 ): { state: UniverseState; outcome: ReachOutcome } {
+  const taken = existingId ? { state, id: existingId } : takeId(state);
+  state = taken.state;
   const before = snapshot(state.world, plan.operation);
   const execution = execute(state.world, plan);
   const verification = verify(plan, execution, execution.world);
   const after = snapshot(execution.world, plan.operation);
-  const result = outcome({
-    id: existingId,
+  const result = outcome(taken.id, {
     personId: person.id,
     personName: person.name,
     intention,
@@ -243,7 +248,7 @@ function finish(
   });
 
   return {
-    state: remember({ world: execution.world, outcomes: state.outcomes, pending: null }, result),
+    state: remember({ ...state, world: execution.world, pending: null }, result),
     outcome: result,
   };
 }

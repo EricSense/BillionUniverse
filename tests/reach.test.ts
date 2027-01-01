@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createUniverse, decideReach, reach } from "@/lib/reach/engine";
+import { createUniverse, decideReach, reach, viewFor } from "@/lib/reach/engine";
 import { planIntention } from "@/lib/reach/intelligence";
 import { CLOSED_NOTICE, OPEN_NOTICE } from "@/lib/reach/universe";
 
@@ -71,6 +71,26 @@ describe("Billion Universe change", () => {
     expect(outcome.changed).toBe(false);
     expect(outcome.accountable).toContain("Nothing changed");
     expect(state.world).toEqual(start.world);
+  });
+
+  it("redacts the universe view for a visitor", () => {
+    const asked = reach(createUniverse(), "mira", "Look up order 1842");
+    const view = viewFor(asked.state, "ken");
+    expect(view.world.order.status).toBe("");
+    expect(view.world.order.destination).toBe("");
+    expect(view.world.report.body).toBe("");
+    expect(view.outcomes).toHaveLength(0);
+    expect(view.world.notice).toBe(asked.state.world.notice);
+  });
+
+  it("does not reveal a protected record when Ken is denied", () => {
+    const { outcome } = reach(createUniverse(), "ken", "Look up order 1842");
+    expect(outcome.status).toBe("denied");
+    expect(outcome.returned).toBe("Nothing came back.");
+    expect(outcome.before).toBe("This capability stayed closed.");
+    expect(outcome.after).toBe("This capability stayed closed.");
+    expect(outcome.before).not.toContain("packed");
+    expect(outcome.after).not.toContain("North pier");
   });
 
   it("holds the restricted archive until Ruth decides", () => {

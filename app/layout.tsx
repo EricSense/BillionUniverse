@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Billion Universe · Change",
+  title: "Billion Universe · The layer",
   description:
-    "Billion Universe is a universal gateway between human intention and the capabilities of the world. A person asks for a change, and Reach returns what actually changed.",
+    "Billion Universe is the access layer between a person and the capabilities of the world. A person asks, and Reach returns what actually happened.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

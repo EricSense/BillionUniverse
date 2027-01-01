@@ -95,7 +95,7 @@ export function planIntention(intention: string): Plan {
   return {
     operation: null,
     serviceId: null,
-    summary: "No digital capability in this universe can carry that change.",
+    summary: "No digital capability in this universe can carry that ask.",
     target: null,
   };
 }

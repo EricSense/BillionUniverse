@@ -92,6 +92,31 @@ h1 {
   font-family: var(--font);
 }
 
+.birth {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.birth article {
+  background: rgba(16, 36, 61, 0.88);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 20px;
+}
+
+.birth h2 {
+  margin: 8px 0 10px;
+  font-size: 28px;
+}
+
+.birth p:last-child {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
 .stage {
   display: grid;
   grid-template-columns: 1.1fr 0.9fr;
@@ -400,6 +425,7 @@ button[type="submit"],
     font-size: 40px;
   }
 
+  .birth,
   .stage,
   .people,
   .services,

@@ -1,4 +1,10 @@
-import { createUniverse, decideReach, reach, viewOf, type UniverseState } from "./engine";
+import {
+  createUniverse,
+  decideReach,
+  reach,
+  viewFor,
+  type UniverseState,
+} from "./engine";
 import { isPersonId } from "./universe";
 import type { PersonId, UniverseView } from "./types";
 
@@ -19,17 +25,23 @@ function state(): UniverseState {
   return globalStore.__billionUniverse;
 }
 
-function save(next: UniverseState): UniverseView {
+function save(next: UniverseState, personId: PersonId): UniverseView {
   globalStore.__billionUniverse = next;
-  return viewOf(next);
+  return viewFor(next, personId);
 }
 
-export function readUniverse(): UniverseView {
-  return viewOf(state());
+function viewer(personId: string): PersonId {
+  return isPersonId(personId) ? personId : "ken";
 }
 
-export function resetUniverse(): UniverseView {
-  return save(createUniverse());
+export function readUniverse(personId = "ken"): UniverseView {
+  return viewFor(state(), viewer(personId));
+}
+
+export function resetUniverse(personId = "mira"): UniverseView {
+  const next = createUniverse();
+  globalStore.__billionUniverse = next;
+  return viewFor(next, viewer(personId));
 }
 
 export function submitAsk(
@@ -40,13 +52,13 @@ export function submitAsk(
     return { universe: readUniverse(), error: "personId must be mira, ken, or ruth." };
   }
   if (typeof ask !== "string" || ask.trim().length === 0) {
-    return { universe: readUniverse(), error: "Express the change you want." };
+    return { universe: readUniverse(personId), error: "Ask the universe." };
   }
   if (ask.length > 280) {
-    return { universe: readUniverse(), error: "Keep the change to 280 characters." };
+    return { universe: readUniverse(personId), error: "Keep the ask to 280 characters." };
   }
   const next = reach(state(), personId, ask);
-  return { universe: save(next.state) };
+  return { universe: save(next.state, personId) };
 }
 
 export function submitDecision(
@@ -59,10 +71,10 @@ export function submitDecision(
   }
   try {
     const next = decideReach(state(), personId as PersonId, reachId, approve);
-    return { universe: save(next.state) };
+    return { universe: save(next.state, personId) };
   } catch (error) {
     return {
-      universe: readUniverse(),
+      universe: readUniverse(personId),
       error: error instanceof Error ? error.message : "The decision could not be saved.",
     };
   }

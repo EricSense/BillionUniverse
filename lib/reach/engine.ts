@@ -40,6 +40,42 @@ export function viewOf(state: UniverseState): UniverseView {
   };
 }
 
+function closedWorld(state: UniverseState, person: Person): DigitalWorld {
+  return {
+    notice: person.canReadPublic ? state.world.notice : "",
+    report: { id: "", title: "", body: "", filed: false },
+    order: { id: "", status: "", destination: "" },
+    ledger: [],
+    recordedTotal: null,
+    archive: {
+      title: state.world.archive.title,
+      body: "",
+      open: person.canApprove ? state.world.archive.open : false,
+    },
+  };
+}
+
+export function viewFor(state: UniverseState, personId: PersonId): UniverseView {
+  const person = personById(personId);
+  if (!person) return viewOf(state);
+  const outcomes = state.outcomes.filter(
+    (item) =>
+      item.personId === person.id ||
+      (person.canApprove && item.plan.operation === "open-archive"),
+  );
+  const pending =
+    state.pending && (state.pending.personId === person.id || person.canApprove)
+      ? state.pending
+      : null;
+  return {
+    world: person.canUseServices ? state.world : closedWorld(state, person),
+    people: PEOPLE,
+    services: SERVICES,
+    outcomes,
+    pending,
+  };
+}
+
 function takeId(state: UniverseState): { state: UniverseState; id: string } {
   const sequence = state.sequence + 1;
   return {
@@ -93,15 +129,15 @@ export function reach(
         { name: "connect", ok: false, detail: "No connection was opened." },
         { name: "execute", ok: false, detail: "Nothing was executed." },
         { name: "return", ok: false, detail: "Nothing came back." },
-        { name: "verify", ok: false, detail: "The change remains unanswered." },
+        { name: "verify", ok: false, detail: "The ask remains unanswered." },
       ]),
       status: "unknown",
-      accountable: "This universe could not find a capability for that change. Nothing changed.",
+      accountable: "This universe could not find a capability for that ask. Nothing changed.",
       returned: "Nothing came back.",
       permissionUsed: "none",
       found: "No capability was found.",
-      before,
-      after: before,
+      before: "The universe stayed as it was.",
+      after: "The universe stayed as it was.",
       changed: false,
     });
     return {
@@ -131,8 +167,8 @@ export function reach(
         returned: "Nothing came back.",
         permissionUsed: "none",
         found: service.name,
-        before,
-        after: before,
+        before: "The restricted archive stayed closed.",
+        after: "The restricted archive stayed closed.",
         changed: false,
       });
       return {
@@ -183,8 +219,8 @@ export function reach(
       returned: "Nothing came back.",
       permissionUsed: connection.permissionUsed,
       found: service.name,
-      before,
-      after: before,
+      before: "This capability stayed closed.",
+      after: "This capability stayed closed.",
       changed: false,
     });
     return {

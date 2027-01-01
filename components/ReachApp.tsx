@@ -4,24 +4,24 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Mark } from "@/components/Mark";
 import type { PersonId, ReachOutcome, UniverseView } from "@/lib/reach/types";
 
-const CHANGES = [
-  "Change the notice to say the harbor is open",
+const ASKS = [
+  "Retrieve the inspection report",
+  "Look up order 1842",
+  "Total the March ledger",
+  "Read the notice",
+  "Open the restricted archive",
   "File the inspection report",
   "Release order 1842",
-  "Record the March ledger total",
-  "Open the restricted archive",
-  "Retrieve the inspection report",
-  "Read the notice",
-  "Change the tides on Europa",
+  "Find a tide table for Europa",
 ];
 
 const LAYERS = [
-  ["Reach Interface", "Take the change the person asked for."],
-  ["Reach Intelligence", "Determine the work required to carry it."],
-  ["Reach Discovery", "Find the capability that can make the change."],
-  ["Reach Network", "Establish authorized access."],
-  ["Reach Execution", "Perform the allowed work."],
-  ["Reach Verification", "Report what actually changed."],
+  ["Reach Interface", "Take what the person asked for."],
+  ["Reach Intelligence", "Determine the work the universe must do."],
+  ["Reach Discovery", "Find the capability that can carry it."],
+  ["Reach Network", "Open only the access that is allowed."],
+  ["Reach Execution", "Perform the work in the system that holds it."],
+  ["Reach Verification", "Return what actually happened."],
 ] as const;
 
 function latest(universe: UniverseView | null): ReachOutcome | null {
@@ -31,7 +31,7 @@ function latest(universe: UniverseView | null): ReachOutcome | null {
 export function ReachApp() {
   const [universe, setUniverse] = useState<UniverseView | null>(null);
   const [personId, setPersonId] = useState<PersonId>("mira");
-  const [intention, setIntention] = useState(CHANGES[0]);
+  const [intention, setIntention] = useState(ASKS[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,17 +39,19 @@ export function ReachApp() {
     () => universe?.people.find((item) => item.id === personId) ?? null,
     [universe, personId],
   );
+  const canSeeRecords = Boolean(person?.canUseServices);
+  const canSeeArchive = Boolean(person?.canUseServices || person?.canApprove);
   const result = latest(universe);
 
-  async function load() {
-    const response = await fetch("/api/universe");
+  async function load(nextPersonId = personId) {
+    const response = await fetch(`/api/universe?personId=${nextPersonId}`);
     const data = (await response.json()) as UniverseView;
     setUniverse(data);
   }
 
   useEffect(() => {
-    load().catch(() => setError("The universe did not open."));
-  }, []);
+    load(personId).catch(() => setError("The universe did not open."));
+  }, [personId]);
 
   async function send(path: string, body?: unknown) {
     setBusy(true);
@@ -76,7 +78,7 @@ export function ReachApp() {
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    void send("/api/reach", { personId, change: intention });
+    void send("/api/reach", { personId, ask: intention });
   }
 
   return (
@@ -86,20 +88,41 @@ export function ReachApp() {
           <Mark />
           <div>
             <p className="eyebrow">Billion Universe</p>
-            <h1>Change</h1>
+            <h1>The layer</h1>
           </div>
         </div>
         <p className="lede">
-          Ask for a change that lives beyond your own screen, tools, or
-          machines. Reach finds what can carry it, uses only what is allowed,
-          and returns what actually changed.
+          A person asks for something that lives beyond their own screen, tools,
+          or machines. Billion Universe finds the capability, uses only what is
+          allowed, and returns what actually happened.
         </p>
-        <p className="tagline">Beyond your limits. Into the universe. Back with what changed.</p>
+        <p className="tagline">Beyond your limits. Into the universe. Back with results.</p>
       </header>
+
+      <section className="birth">
+        <article>
+          <p className="eyebrow">The change</p>
+          <h2>One ask reaches the universe</h2>
+          <p>
+            The screen phone made the device itself the interface. Billion
+            Universe makes intention the interface. A person does not need to
+            know which company, computer, document, or machine holds the result.
+          </p>
+        </article>
+        <article>
+          <p className="eyebrow">The infrastructure</p>
+          <h2>A layer other work can run on</h2>
+          <p>
+            Computing became a layer. Search became a layer. Electric vehicles
+            became a layer for movement. Billion Universe is the access layer:
+            Reach, permission, execution, and a verified result.
+          </p>
+        </article>
+      </section>
 
       <main className="stage">
         <section className="ask-panel">
-          <div className="people" role="group" aria-label="Who is asking for change">
+          <div className="people" role="group" aria-label="Who is reaching">
             {(universe?.people ?? []).map((item) => (
               <button
                 key={item.id}
@@ -114,7 +137,7 @@ export function ReachApp() {
           </div>
 
           <form onSubmit={onSubmit}>
-            <label htmlFor="intention">Change</label>
+            <label htmlFor="intention">Ask</label>
             <textarea
               id="intention"
               value={intention}
@@ -130,7 +153,7 @@ export function ReachApp() {
                 type="button"
                 className="ghost"
                 disabled={busy}
-                onClick={() => void send("/api/reset")}
+                onClick={() => void send("/api/reset", { personId })}
               >
                 Reset the universe
               </button>
@@ -138,7 +161,7 @@ export function ReachApp() {
           </form>
 
           <div className="examples">
-            {CHANGES.map((example) => (
+            {ASKS.map((example) => (
               <button
                 key={example}
                 type="button"
@@ -156,7 +179,7 @@ export function ReachApp() {
             <div className="pending">
               <p>
                 {universe.pending.personName} asked to open the restricted
-                archive. This change waits for permission.
+                archive. Permission is required before the universe proceeds.
               </p>
               {person?.canApprove ? (
                 <div className="ask-actions">
@@ -191,7 +214,7 @@ export function ReachApp() {
               ) : (
                 <p className="hint">
                   Switch to Ruth Calder to approve or refuse. The person who
-                  asked cannot approve their own change.
+                  asked cannot approve their own reach.
                 </p>
               )}
             </div>
@@ -247,8 +270,8 @@ export function ReachApp() {
             </>
           ) : (
             <p className="empty">
-              Ask for a change. Reach will find the capability, use only what is
-              allowed, and return what actually changed.
+              Ask the universe. Reach will find the capability, use only what is
+              allowed, and return a verified outcome.
             </p>
           )}
         </section>
@@ -258,12 +281,12 @@ export function ReachApp() {
         <div className="universe-head">
           <div>
             <p className="eyebrow">Stage 1 · Digital Reach</p>
-            <h2>A universe that can change</h2>
+            <h2>The first connected universe</h2>
           </div>
           <p>
-            These services stand in for websites, documents, databases, and
-            remote computers. The person does not need to know which system
-            holds the change.
+            These capabilities stand in for the documents, records, computers,
+            and archives a person cannot reach from their own device. Later
+            stages add organizations, machines, and a wider network.
           </p>
         </div>
 
@@ -284,34 +307,48 @@ export function ReachApp() {
           <article>
             <h3>Inspection report</h3>
             <p>
-              {universe
-                ? universe.world.report.filed
-                  ? `${universe.world.report.id} is filed.`
-                  : `${universe.world.report.id} is unfiled.`
-                : "Opening…"}
+              {!universe
+                ? "Opening…"
+                : canSeeRecords
+                  ? universe.world.report.filed
+                    ? `${universe.world.report.id} is filed.`
+                    : `${universe.world.report.id} is unfiled.`
+                  : "Closed to this person."}
             </p>
           </article>
           <article>
             <h3>Order 1842</h3>
             <p>
-              {universe
-                ? `${universe.world.order.status} for ${universe.world.order.destination}.`
-                : "Opening…"}
+              {!universe
+                ? "Opening…"
+                : canSeeRecords
+                  ? `${universe.world.order.status} for ${universe.world.order.destination}.`
+                  : "Closed to this person."}
             </p>
           </article>
           <article>
             <h3>March ledger</h3>
             <p>
-              {universe
-                ? universe.world.recordedTotal === null
-                  ? "Total unrecorded."
-                  : `Recorded as ${universe.world.recordedTotal}.`
-                : "Opening…"}
+              {!universe
+                ? "Opening…"
+                : canSeeRecords
+                  ? universe.world.recordedTotal === null
+                    ? "Total unrecorded."
+                    : `Recorded as ${universe.world.recordedTotal}.`
+                  : "Closed to this person."}
             </p>
           </article>
           <article>
             <h3>Restricted archive</h3>
-            <p>{universe?.world.archive.open ? "Open." : "Closed."}</p>
+            <p>
+              {!universe
+                ? "Opening…"
+                : canSeeArchive
+                  ? universe.world.archive.open
+                    ? "Open."
+                    : "Closed."
+                  : "Closed to this person."}
+            </p>
           </article>
         </div>
       </section>
@@ -324,7 +361,9 @@ export function ReachApp() {
               <li key={item.id}>
                 <strong>{item.personName}</strong>
                 <span>{item.intention}</span>
-                <em>{item.changed ? "Changed" : "Unchanged"} · {item.status}</em>
+                <em>
+                  {item.changed ? "Changed" : "Unchanged"} · {item.status}
+                </em>
               </li>
             ))}
           </ol>

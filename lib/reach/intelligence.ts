@@ -1,6 +1,29 @@
 import { noticeFromIntention } from "./universe";
 import type { Plan } from "./types";
 
+export function knowledgeFromIntention(intention: string): string | null {
+  const match = intention.match(
+    /(?:wikipedia(?: summary)?(?: of| for)?|encyclopedia(?: summary)?(?: of| for)?|public knowledge(?: of| for)?)\s+(.+)/i,
+  );
+  if (!match) return null;
+  const title = match[1]
+    .trim()
+    .replace(/[.?!]+$/, "")
+    .replace(/^(the|a|an)\s+/i, "");
+  if (!title || !/^[\w\s\-'.()]+$/.test(title)) return null;
+  return title;
+}
+
+export function repositoryFromIntention(intention: string): string | null {
+  if (/\bbillion universe repository\b/i.test(intention)) {
+    return "EricSense/BillionUniverse";
+  }
+  const match = intention.match(
+    /(?:github(?: repository| repo)?|repository|repo)\s+([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)/i,
+  );
+  return match ? match[1] : null;
+}
+
 function normalize(intention: string): string {
   return intention.toLowerCase();
 }
@@ -80,6 +103,30 @@ export function planIntention(intention: string): Plan {
       serviceId: "compute-mill",
       summary: "Send the March ledger to the compute mill and return the total.",
       target: null,
+    };
+  }
+
+  const knowledgeTarget = knowledgeFromIntention(intention);
+  if (knowledgeTarget || /\b(wikipedia|encyclopedia|public knowledge)\b/.test(text)) {
+    return {
+      operation: "read-knowledge",
+      serviceId: "public-knowledge",
+      summary: knowledgeTarget
+        ? `Retrieve the public knowledge summary of ${knowledgeTarget}.`
+        : "Retrieve a public knowledge summary.",
+      target: knowledgeTarget,
+    };
+  }
+
+  const repositoryTarget = repositoryFromIntention(intention);
+  if (repositoryTarget || /\b(github|repository|repo)\b/.test(text)) {
+    return {
+      operation: "lookup-repository",
+      serviceId: "public-code",
+      summary: repositoryTarget
+        ? `Look up the public repository ${repositoryTarget}.`
+        : "Look up a public repository.",
+      target: repositoryTarget,
     };
   }
 

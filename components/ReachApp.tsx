@@ -5,13 +5,13 @@ import { Mark } from "@/components/Mark";
 import type { PersonId, ReachOutcome, UniverseView } from "@/lib/reach/types";
 
 const ASKS = [
+  "Retrieve the Wikipedia summary of the iPhone",
+  "Look up the Billion Universe repository",
   "Retrieve the inspection report",
   "Look up order 1842",
   "Total the March ledger",
   "Read the notice",
   "Open the restricted archive",
-  "File the inspection report",
-  "Release order 1842",
   "Find a tide table for Europa",
 ];
 
@@ -284,9 +284,10 @@ export function ReachApp() {
             <h2>The first connected universe</h2>
           </div>
           <p>
-            These capabilities stand in for the documents, records, computers,
-            and archives a person cannot reach from their own device. Later
-            stages add organizations, machines, and a wider network.
+            Public knowledge and public code are real systems beyond this
+            demonstration. The other capabilities stand in for documents,
+            records, computers, and archives. Later stages add organizations,
+            machines, and a wider network.
           </p>
         </div>
 

@@ -5,7 +5,9 @@ export type ServiceId =
   | "public-library"
   | "order-ledger"
   | "compute-mill"
-  | "restricted-archive";
+  | "restricted-archive"
+  | "public-knowledge"
+  | "public-code";
 
 export type Operation =
   | "read-notice"
@@ -16,7 +18,9 @@ export type Operation =
   | "release-order"
   | "sum-ledger"
   | "record-total"
-  | "open-archive";
+  | "open-archive"
+  | "read-knowledge"
+  | "lookup-repository";
 
 export type OutcomeStatus =
   | "completed"

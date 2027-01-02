@@ -16,7 +16,7 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  const outcome = submitDecision(personId, reachId, approve);
+  const outcome = await submitDecision(personId, reachId, approve);
   if (outcome.error) {
     return NextResponse.json(outcome, { status: 400 });
   }

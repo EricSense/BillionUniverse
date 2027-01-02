@@ -18,7 +18,7 @@ Every Reach request has an accountable outcome. The system reports what was aske
 
 ## Stage 1 — Digital Reach
 
-This build is Stage 1. A person can reach a first connected universe of information, documents, records, compute, and a restricted archive.
+This build is Stage 1. A person can reach a first connected universe of information, documents, records, compute, and a restricted archive. Reach can also retrieve a real Wikipedia summary and look up a real public GitHub repository.
 
 The person does not need to know which system holds the result.
 
@@ -31,7 +31,7 @@ Reach runs in six layers:
 5. **Reach Execution** — perform the work in the system that holds it
 6. **Reach Verification** — return what actually happened
 
-Mira Sol can use the digital capabilities. Ken Adeyemi can read public information and cannot use a restricted capability. Opening the restricted archive waits for Ruth Calder. The person who asked cannot approve their own reach.
+Mira Sol can use the digital capabilities. Ken Adeyemi can read public information, including real public knowledge and public code, and cannot use a restricted capability. Opening the restricted archive waits for Ruth Calder. The person who asked cannot approve their own reach.
 
 Later stages extend the same layer to organizations, machines, and a wider network of authorized resources.
 
@@ -55,7 +55,7 @@ npm run build
 ```json
 {
   "personId": "mira",
-  "ask": "Retrieve the inspection report"
+  "ask": "Retrieve the Wikipedia summary of the iPhone"
 }
 ```
 

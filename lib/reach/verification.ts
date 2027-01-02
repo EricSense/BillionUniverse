@@ -140,6 +140,34 @@ export function verify(
     };
   }
 
+  if (plan.operation === "read-knowledge") {
+    const [title] = execution.evidence.split("|");
+    const matches = Boolean(title) && execution.returned.toLowerCase().startsWith(`${title.toLowerCase()}:`);
+    return matches
+      ? {
+          status: "retrieved",
+          detail: `The public knowledge record was retrieved. ${execution.confirmation}`,
+        }
+      : {
+          status: "failed",
+          detail: "The public knowledge confirmation did not match the retrieved summary.",
+        };
+  }
+
+  if (plan.operation === "lookup-repository") {
+    const [fullName] = execution.evidence.split("|");
+    const matches = Boolean(fullName) && execution.returned.startsWith(`${fullName}:`);
+    return matches
+      ? {
+          status: "confirmed",
+          detail: `The public repository was confirmed. ${execution.confirmation}`,
+        }
+      : {
+          status: "failed",
+          detail: "The public code confirmation did not match the retrieved repository.",
+        };
+  }
+
   return {
     status: "failed",
     detail: "Verification had no rule for this operation.",

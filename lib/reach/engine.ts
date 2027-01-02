@@ -101,11 +101,11 @@ function steps(records: StepRecord[]): StepRecord[] {
   return records;
 }
 
-export function reach(
+export async function reach(
   state: UniverseState,
   personId: PersonId,
   rawIntention: string,
-): { state: UniverseState; outcome: ReachOutcome } {
+): Promise<{ state: UniverseState; outcome: ReachOutcome }> {
   const person = personById(personId);
   if (!person) throw new Error("Unknown person.");
 
@@ -241,7 +241,7 @@ export function reach(
   );
 }
 
-function finish(
+async function finish(
   state: UniverseState,
   person: Person,
   intention: string,
@@ -250,13 +250,18 @@ function finish(
   permissionUsed: string,
   connectDetail: string,
   existingId?: string,
-): { state: UniverseState; outcome: ReachOutcome } {
+): Promise<{ state: UniverseState; outcome: ReachOutcome }> {
   const taken = existingId ? { state, id: existingId } : takeId(state);
   state = taken.state;
   const before = snapshot(state.world, plan.operation);
-  const execution = execute(state.world, plan);
+  const execution = await execute(state.world, plan);
   const verification = verify(plan, execution, execution.world);
-  const after = snapshot(execution.world, plan.operation);
+  const after =
+    plan.operation === "read-knowledge" || plan.operation === "lookup-repository"
+      ? execution.ok
+        ? execution.returned
+        : "The real capability returned nothing."
+      : snapshot(execution.world, plan.operation);
   const result = outcome(taken.id, {
     personId: person.id,
     personName: person.name,
@@ -289,12 +294,12 @@ function finish(
   };
 }
 
-export function decideReach(
+export async function decideReach(
   state: UniverseState,
   personId: PersonId,
   reachId: string,
   approve: boolean,
-): { state: UniverseState; outcome: ReachOutcome } {
+): Promise<{ state: UniverseState; outcome: ReachOutcome }> {
   const person = personById(personId);
   if (!person) throw new Error("Unknown person.");
   const pending = state.pending;

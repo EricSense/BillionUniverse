@@ -63,6 +63,20 @@ export const SERVICES: DigitalService[] = [
     summary: "A closed digital archive. Opening it waits for the keeper.",
     aliases: ["restricted archive", "archive", "restricted"],
   },
+  {
+    id: "public-knowledge",
+    name: "Public knowledge",
+    kind: "information",
+    summary: "A real public encyclopedia. Reach retrieves a verified summary.",
+    aliases: ["wikipedia", "encyclopedia", "public knowledge"],
+  },
+  {
+    id: "public-code",
+    name: "Public code",
+    kind: "document",
+    summary: "A real public code host. Reach looks up a public repository.",
+    aliases: ["github", "repository", "billion universe repository"],
+  },
 ];
 
 export const OPEN_NOTICE = "The harbor is open.";
@@ -140,6 +154,9 @@ export function snapshot(world: DigitalWorld, operation: Operation | null): stri
   }
   if (operation === "open-archive") {
     return world.archive.open ? "The restricted archive is open." : "The restricted archive is closed.";
+  }
+  if (operation === "read-knowledge" || operation === "lookup-repository") {
+    return "The real capability has not returned a record yet.";
   }
   return "The universe stayed as it was.";
 }

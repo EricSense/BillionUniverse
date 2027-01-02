@@ -44,10 +44,10 @@ export function resetUniverse(personId = "mira"): UniverseView {
   return viewFor(next, viewer(personId));
 }
 
-export function submitAsk(
+export async function submitAsk(
   personId: string,
   ask: string,
-): { universe: UniverseView; error?: string } {
+): Promise<{ universe: UniverseView; error?: string }> {
   if (!isPersonId(personId)) {
     return { universe: readUniverse(), error: "personId must be mira, ken, or ruth." };
   }
@@ -57,20 +57,20 @@ export function submitAsk(
   if (ask.length > 280) {
     return { universe: readUniverse(personId), error: "Keep the ask to 280 characters." };
   }
-  const next = reach(state(), personId, ask);
+  const next = await reach(state(), personId, ask);
   return { universe: save(next.state, personId) };
 }
 
-export function submitDecision(
+export async function submitDecision(
   personId: string,
   reachId: string,
   approve: boolean,
-): { universe: UniverseView; error?: string } {
+): Promise<{ universe: UniverseView; error?: string }> {
   if (!isPersonId(personId)) {
     return { universe: readUniverse(), error: "personId must be mira, ken, or ruth." };
   }
   try {
-    const next = decideReach(state(), personId as PersonId, reachId, approve);
+    const next = await decideReach(state(), personId as PersonId, reachId, approve);
     return { universe: save(next.state, personId) };
   } catch (error) {
     return {

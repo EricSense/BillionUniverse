@@ -14,7 +14,7 @@ export async function POST(request: Request) {
       : typeof body?.change === "string"
         ? body.change
         : "";
-  const outcome = submitAsk(personId, ask);
+  const outcome = await submitAsk(personId, ask);
   if (outcome.error) {
     return NextResponse.json(outcome, { status: 400 });
   }

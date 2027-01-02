@@ -2,6 +2,14 @@ import type { DigitalService, DigitalWorld, Operation, Person, PersonId } from "
 
 export const PEOPLE: Person[] = [
   {
+    id: "you",
+    name: "You",
+    role: "Customer",
+    canReadPublic: true,
+    canUseServices: false,
+    canApprove: false,
+  },
+  {
     id: "mira",
     name: "Mira Sol",
     role: "Operator",
@@ -115,7 +123,7 @@ export function personById(id: string): Person | undefined {
 }
 
 export function isPersonId(value: string): value is PersonId {
-  return value === "mira" || value === "ken" || value === "ruth";
+  return value === "you" || value === "mira" || value === "ken" || value === "ruth";
 }
 
 export function serviceById(id: string): DigitalService | undefined {

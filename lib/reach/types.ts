@@ -1,4 +1,4 @@
-export type PersonId = "mira" | "ken" | "ruth";
+export type PersonId = "you" | "mira" | "ken" | "ruth";
 
 export type ServiceId =
   | "notice-board"

@@ -15,6 +15,12 @@ const READ_OPERATIONS = new Set([
 ]);
 const PUBLIC_OPERATIONS = new Set(["read-notice", "read-knowledge", "lookup-repository"]);
 
+function notAllowed(person: Person, action: string): string {
+  return person.id === "you"
+    ? `You are not allowed to ${action}.`
+    : `${person.name} is not allowed to ${action}.`;
+}
+
 export function connect(
   person: Person,
   service: DigitalService,
@@ -25,7 +31,7 @@ export function connect(
       return {
         established: false,
         permissionUsed: "none",
-        detail: `${person.name} is not allowed to read public information.`,
+        detail: notAllowed(person, "read public information"),
         needsApproval: false,
       };
     }
@@ -53,7 +59,7 @@ export function connect(
       return {
         established: false,
         permissionUsed: "none",
-        detail: `${person.name} is not allowed to open the restricted archive.`,
+        detail: notAllowed(person, "open the restricted archive"),
         needsApproval: false,
       };
     }
@@ -69,7 +75,7 @@ export function connect(
     return {
       established: false,
       permissionUsed: "none",
-      detail: `${person.name} is not allowed to change ${service.name}.`,
+      detail: notAllowed(person, `change ${service.name}`),
       needsApproval: false,
     };
   }
@@ -78,7 +84,7 @@ export function connect(
     return {
       established: false,
       permissionUsed: "none",
-      detail: `${person.name} is not allowed to use ${service.name}.`,
+      detail: notAllowed(person, `use ${service.name}`),
       needsApproval: false,
     };
   }

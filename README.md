@@ -12,6 +12,16 @@ The screen phone made the device itself the interface. Billion Universe makes in
 
 AI powers Reach. Reach is the product.
 
+Live site: [https://www.billionuniverse.com](https://www.billionuniverse.com)
+
+## The problem
+
+A person can want a result that lives beyond their own screen, tools, or machines. Today they have to know which site, document, computer, company, or machine holds it, how to get in, and whether the result can be trusted.
+
+## The solution
+
+Billion Universe takes the ask, finds the capability, uses only what is allowed, and returns what actually happened. Reach is that capability.
+
 ## The rule
 
 Every Reach request has an accountable outcome. The system reports what was asked, what was found, what was allowed, what happened, and whether the universe changed.
@@ -31,7 +41,7 @@ Reach runs in six layers:
 5. **Reach Execution** — perform the work in the system that holds it
 6. **Reach Verification** — return what actually happened
 
-Mira Sol can use the digital capabilities. Ken Adeyemi can read public information, including real public knowledge and public code, and cannot use a restricted capability. Opening the restricted archive waits for Ruth Calder. The person who asked cannot approve their own reach.
+A customer arrives as You and can try public Reach, including real public knowledge and public code. Mira Sol can use the digital capabilities. Ken Adeyemi can read public information and cannot use a restricted capability. Opening the restricted archive waits for Ruth Calder. The person who asked cannot approve their own reach.
 
 Later stages extend the same layer to organizations, machines, and a wider network of authorized resources.
 
@@ -61,7 +71,7 @@ npm run build
 
 `change` is accepted as the same field as `ask`.
 
-`personId` may be `mira`, `ken`, or `ruth`.
+`personId` may be `you`, `mira`, `ken`, or `ruth`. A customer tries Reach as `you`.
 
 `GET /api/universe` returns the connected universe, the people, and the latest outcomes.
 

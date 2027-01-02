@@ -1,4 +1,4 @@
-const USER_AGENT = "BillionUniverse-Reach/0.1 (https://github.com/EricSense/BillionUniverse)";
+const USER_AGENT = "BillionUniverse-Reach/0.1 (https://www.billionuniverse.com)";
 
 export interface RealRecord {
   ok: boolean;

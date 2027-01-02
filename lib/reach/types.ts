@@ -5,14 +5,22 @@ export type ServiceId =
   | "public-library"
   | "order-ledger"
   | "compute-mill"
-  | "restricted-archive";
+  | "restricted-archive"
+  | "public-knowledge"
+  | "public-code";
 
 export type Operation =
   | "read-notice"
+  | "change-notice"
   | "retrieve-report"
+  | "file-report"
   | "lookup-order"
+  | "release-order"
   | "sum-ledger"
-  | "open-archive";
+  | "record-total"
+  | "open-archive"
+  | "read-knowledge"
+  | "lookup-repository";
 
 export type OutcomeStatus =
   | "completed"
@@ -51,6 +59,7 @@ export interface DigitalWorld {
     id: string;
     title: string;
     body: string;
+    filed: boolean;
   };
   order: {
     id: string;
@@ -58,6 +67,7 @@ export interface DigitalWorld {
     destination: string;
   };
   ledger: LedgerLine[];
+  recordedTotal: number | null;
   archive: {
     title: string;
     body: string;
@@ -69,6 +79,7 @@ export interface Plan {
   operation: Operation | null;
   serviceId: ServiceId | null;
   summary: string;
+  target: string | null;
 }
 
 export interface StepRecord {
@@ -88,6 +99,9 @@ export interface ReachOutcome {
   accountable: string;
   returned: string;
   permissionUsed: string;
+  found: string;
+  before: string;
+  after: string;
   changed: boolean;
 }
 

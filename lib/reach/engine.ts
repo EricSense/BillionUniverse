@@ -3,7 +3,7 @@ import { execute } from "./execution";
 import { planIntention } from "./intelligence";
 import { readIntention } from "./interface";
 import { connect } from "./network";
-import { PEOPLE, SERVICES, personById, startingWorld } from "./universe";
+import { PEOPLE, SERVICES, personById, snapshot, startingWorld } from "./universe";
 import { verify } from "./verification";
 import type {
   DigitalWorld,
@@ -14,21 +14,11 @@ import type {
   UniverseView,
 } from "./types";
 
-let sequence = 0;
-
-export function resetIds(): void {
-  sequence = 0;
-}
-
-function nextId(): string {
-  sequence += 1;
-  return `reach_${String(sequence).padStart(4, "0")}`;
-}
-
 export interface UniverseState {
   world: DigitalWorld;
   outcomes: ReachOutcome[];
   pending: ReachOutcome | null;
+  sequence: number;
 }
 
 export function createUniverse(): UniverseState {
@@ -36,6 +26,7 @@ export function createUniverse(): UniverseState {
     world: startingWorld(),
     outcomes: [],
     pending: null,
+    sequence: 0,
   };
 }
 
@@ -49,6 +40,50 @@ export function viewOf(state: UniverseState): UniverseView {
   };
 }
 
+function closedWorld(state: UniverseState, person: Person): DigitalWorld {
+  return {
+    notice: person.canReadPublic ? state.world.notice : "",
+    report: { id: "", title: "", body: "", filed: false },
+    order: { id: "", status: "", destination: "" },
+    ledger: [],
+    recordedTotal: null,
+    archive: {
+      title: state.world.archive.title,
+      body: "",
+      open: person.canApprove ? state.world.archive.open : false,
+    },
+  };
+}
+
+export function viewFor(state: UniverseState, personId: PersonId): UniverseView {
+  const person = personById(personId);
+  if (!person) return viewOf(state);
+  const outcomes = state.outcomes.filter(
+    (item) =>
+      item.personId === person.id ||
+      (person.canApprove && item.plan.operation === "open-archive"),
+  );
+  const pending =
+    state.pending && (state.pending.personId === person.id || person.canApprove)
+      ? state.pending
+      : null;
+  return {
+    world: person.canUseServices ? state.world : closedWorld(state, person),
+    people: PEOPLE,
+    services: SERVICES,
+    outcomes,
+    pending,
+  };
+}
+
+function takeId(state: UniverseState): { state: UniverseState; id: string } {
+  const sequence = state.sequence + 1;
+  return {
+    state: { ...state, sequence },
+    id: `reach_${String(sequence).padStart(4, "0")}`,
+  };
+}
+
 function remember(state: UniverseState, outcome: ReachOutcome): UniverseState {
   const withoutSame = state.outcomes.filter((item) => item.id !== outcome.id);
   return {
@@ -58,28 +93,33 @@ function remember(state: UniverseState, outcome: ReachOutcome): UniverseState {
   };
 }
 
-function outcome(partial: Omit<ReachOutcome, "id"> & { id?: string }): ReachOutcome {
-  return { ...partial, id: partial.id ?? nextId() };
+function outcome(id: string, partial: Omit<ReachOutcome, "id">): ReachOutcome {
+  return { ...partial, id };
 }
 
 function steps(records: StepRecord[]): StepRecord[] {
   return records;
 }
 
-export function reach(
+export async function reach(
   state: UniverseState,
   personId: PersonId,
   rawIntention: string,
-): { state: UniverseState; outcome: ReachOutcome } {
+): Promise<{ state: UniverseState; outcome: ReachOutcome }> {
   const person = personById(personId);
   if (!person) throw new Error("Unknown person.");
+
+  const taken = takeId(state);
+  state = taken.state;
+  const id = taken.id;
 
   const intention = readIntention(rawIntention);
   const plan = planIntention(intention);
   const service = discover(plan);
+  const before = snapshot(state.world, plan.operation);
 
-  if (!intention || !plan.operation || !service) {
-    const result = outcome({
+  if (!intention || !plan.operation || !service || (plan.operation === "change-notice" && !plan.target)) {
+    const result = outcome(id, {
       personId: person.id,
       personName: person.name,
       intention: intention || rawIntention,
@@ -89,12 +129,15 @@ export function reach(
         { name: "connect", ok: false, detail: "No connection was opened." },
         { name: "execute", ok: false, detail: "Nothing was executed." },
         { name: "return", ok: false, detail: "Nothing came back." },
-        { name: "verify", ok: false, detail: "The intention remains unanswered." },
+        { name: "verify", ok: false, detail: "The ask remains unanswered." },
       ]),
       status: "unknown",
-      accountable: "This universe could not find a capability for that intention. Nothing changed.",
+      accountable: "This universe could not find a capability for that ask. Nothing changed.",
       returned: "Nothing came back.",
       permissionUsed: "none",
+      found: "No capability was found.",
+      before: "The universe stayed as it was.",
+      after: "The universe stayed as it was.",
       changed: false,
     });
     return {
@@ -107,22 +150,25 @@ export function reach(
 
   if (connection.needsApproval) {
     if (state.pending) {
-      const result = outcome({
+      const result = outcome(id, {
         personId: person.id,
         personName: person.name,
         intention,
         plan,
         steps: steps([
           { name: "discover", ok: true, detail: `Found ${service.name}.` },
-          { name: "connect", ok: false, detail: "A restricted reach is already waiting." },
+          { name: "connect", ok: false, detail: "A restricted change is already waiting." },
           { name: "execute", ok: false, detail: "Nothing was executed." },
           { name: "return", ok: false, detail: "Nothing came back." },
           { name: "verify", ok: true, detail: "Permission was required before proceeding." },
         ]),
         status: "denied",
-        accountable: "A restricted archive request is already waiting for the keeper. Nothing changed.",
+        accountable: "A restricted archive change is already waiting for the keeper. Nothing changed.",
         returned: "Nothing came back.",
         permissionUsed: "none",
+        found: service.name,
+        before: "The restricted archive stayed closed.",
+        after: "The restricted archive stayed closed.",
         changed: false,
       });
       return {
@@ -131,7 +177,7 @@ export function reach(
       };
     }
 
-    const result = outcome({
+    const result = outcome(id, {
       personId: person.id,
       personName: person.name,
       intention,
@@ -144,16 +190,19 @@ export function reach(
         { name: "verify", ok: true, detail: "Permission was required before proceeding." },
       ]),
       status: "pending",
-      accountable: "Permission was required before proceeding. The archive stayed closed.",
+      accountable: "Permission was required before this change. The archive stayed closed.",
       returned: "Nothing came back yet.",
       permissionUsed: connection.permissionUsed,
+      found: service.name,
+      before,
+      after: before,
       changed: false,
     });
     return { state: remember({ ...state, pending: result }, result), outcome: result };
   }
 
   if (!connection.established) {
-    const result = outcome({
+    const result = outcome(id, {
       personId: person.id,
       personName: person.name,
       intention,
@@ -169,6 +218,9 @@ export function reach(
       accountable: `${connection.detail} Nothing changed.`,
       returned: "Nothing came back.",
       permissionUsed: connection.permissionUsed,
+      found: service.name,
+      before: "This capability stayed closed.",
+      after: "This capability stayed closed.",
       changed: false,
     });
     return {
@@ -177,10 +229,19 @@ export function reach(
     };
   }
 
-  return finish(state, person, intention, plan, service.name, connection.permissionUsed, connection.detail);
+  return finish(
+    state,
+    person,
+    intention,
+    plan,
+    service.name,
+    connection.permissionUsed,
+    connection.detail,
+    id,
+  );
 }
 
-function finish(
+async function finish(
   state: UniverseState,
   person: Person,
   intention: string,
@@ -189,11 +250,19 @@ function finish(
   permissionUsed: string,
   connectDetail: string,
   existingId?: string,
-): { state: UniverseState; outcome: ReachOutcome } {
-  const execution = execute(state.world, plan);
+): Promise<{ state: UniverseState; outcome: ReachOutcome }> {
+  const taken = existingId ? { state, id: existingId } : takeId(state);
+  state = taken.state;
+  const before = snapshot(state.world, plan.operation);
+  const execution = await execute(state.world, plan);
   const verification = verify(plan, execution, execution.world);
-  const result = outcome({
-    id: existingId,
+  const after =
+    plan.operation === "read-knowledge" || plan.operation === "lookup-repository"
+      ? execution.ok
+        ? execution.returned
+        : "The real capability returned nothing."
+      : snapshot(execution.world, plan.operation);
+  const result = outcome(taken.id, {
     personId: person.id,
     personName: person.name,
     intention,
@@ -213,21 +282,24 @@ function finish(
     accountable: verification.detail,
     returned: execution.returned,
     permissionUsed,
+    found: serviceName,
+    before,
+    after,
     changed: execution.changed,
   });
 
   return {
-    state: remember({ world: execution.world, outcomes: state.outcomes, pending: null }, result),
+    state: remember({ ...state, world: execution.world, pending: null }, result),
     outcome: result,
   };
 }
 
-export function decideReach(
+export async function decideReach(
   state: UniverseState,
   personId: PersonId,
   reachId: string,
   approve: boolean,
-): { state: UniverseState; outcome: ReachOutcome } {
+): Promise<{ state: UniverseState; outcome: ReachOutcome }> {
   const person = personById(personId);
   if (!person) throw new Error("Unknown person.");
   const pending = state.pending;
@@ -246,11 +318,12 @@ export function decideReach(
       ...pending,
       steps: [
         ...pending.steps.filter((step) => step.name !== "verify"),
-        { name: "verify", ok: true, detail: `${person.name} refused the restricted reach.` },
+        { name: "verify", ok: true, detail: `${person.name} refused the restricted change.` },
       ],
       status: "denied",
-      accountable: `${person.name} refused the restricted reach. The archive stayed closed.`,
+      accountable: `${person.name} refused the restricted change. The archive stayed closed.`,
       returned: "Nothing came back.",
+      after: pending.before,
       changed: false,
     };
     return { state: remember({ ...state, pending: null }, result), outcome: result };

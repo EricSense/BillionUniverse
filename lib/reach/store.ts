@@ -1,4 +1,10 @@
-import { createUniverse, decideReach, reach, viewOf, type UniverseState } from "./engine";
+import {
+  createUniverse,
+  decideReach,
+  reach,
+  viewFor,
+  type UniverseState,
+} from "./engine";
 import { isPersonId } from "./universe";
 import type { PersonId, UniverseView } from "./types";
 
@@ -10,53 +16,65 @@ function state(): UniverseState {
   if (!globalStore.__billionUniverse) {
     globalStore.__billionUniverse = createUniverse();
   }
+  if (typeof globalStore.__billionUniverse.sequence !== "number") {
+    globalStore.__billionUniverse = {
+      ...globalStore.__billionUniverse,
+      sequence: globalStore.__billionUniverse.outcomes.length,
+    };
+  }
   return globalStore.__billionUniverse;
 }
 
-function save(next: UniverseState): UniverseView {
+function save(next: UniverseState, personId: PersonId): UniverseView {
   globalStore.__billionUniverse = next;
-  return viewOf(next);
+  return viewFor(next, personId);
 }
 
-export function readUniverse(): UniverseView {
-  return viewOf(state());
+function viewer(personId: string): PersonId {
+  return isPersonId(personId) ? personId : "ken";
 }
 
-export function resetUniverse(): UniverseView {
-  return save(createUniverse());
+export function readUniverse(personId = "ken"): UniverseView {
+  return viewFor(state(), viewer(personId));
 }
 
-export function submitAsk(
+export function resetUniverse(personId = "mira"): UniverseView {
+  const next = createUniverse();
+  globalStore.__billionUniverse = next;
+  return viewFor(next, viewer(personId));
+}
+
+export async function submitAsk(
   personId: string,
   ask: string,
-): { universe: UniverseView; error?: string } {
+): Promise<{ universe: UniverseView; error?: string }> {
   if (!isPersonId(personId)) {
     return { universe: readUniverse(), error: "personId must be mira, ken, or ruth." };
   }
   if (typeof ask !== "string" || ask.trim().length === 0) {
-    return { universe: readUniverse(), error: "Express an intention." };
+    return { universe: readUniverse(personId), error: "Ask the universe." };
   }
   if (ask.length > 280) {
-    return { universe: readUniverse(), error: "Keep the intention to 280 characters." };
+    return { universe: readUniverse(personId), error: "Keep the ask to 280 characters." };
   }
-  const next = reach(state(), personId, ask);
-  return { universe: save(next.state) };
+  const next = await reach(state(), personId, ask);
+  return { universe: save(next.state, personId) };
 }
 
-export function submitDecision(
+export async function submitDecision(
   personId: string,
   reachId: string,
   approve: boolean,
-): { universe: UniverseView; error?: string } {
+): Promise<{ universe: UniverseView; error?: string }> {
   if (!isPersonId(personId)) {
     return { universe: readUniverse(), error: "personId must be mira, ken, or ruth." };
   }
   try {
-    const next = decideReach(state(), personId as PersonId, reachId, approve);
-    return { universe: save(next.state) };
+    const next = await decideReach(state(), personId as PersonId, reachId, approve);
+    return { universe: save(next.state, personId) };
   } catch (error) {
     return {
-      universe: readUniverse(),
+      universe: readUniverse(personId),
       error: error instanceof Error ? error.message : "The decision could not be saved.",
     };
   }

@@ -7,17 +7,36 @@ export interface Connection {
   needsApproval: boolean;
 }
 
+const READ_OPERATIONS = new Set([
+  "read-notice",
+  "retrieve-report",
+  "lookup-order",
+  "sum-ledger",
+]);
+const PUBLIC_OPERATIONS = new Set(["read-notice", "read-knowledge", "lookup-repository"]);
+
 export function connect(
   person: Person,
   service: DigitalService,
   plan: Plan,
 ): Connection {
-  if (plan.operation === "read-notice") {
+  if (plan.operation && PUBLIC_OPERATIONS.has(plan.operation)) {
     if (!person.canReadPublic) {
       return {
         established: false,
         permissionUsed: "none",
         detail: `${person.name} is not allowed to read public information.`,
+        needsApproval: false,
+      };
+    }
+    if (
+      (plan.operation === "read-knowledge" || plan.operation === "lookup-repository") &&
+      !plan.target
+    ) {
+      return {
+        established: false,
+        permissionUsed: "none",
+        detail: "The ask did not name a public record Reach can retrieve.",
         needsApproval: false,
       };
     }
@@ -46,11 +65,29 @@ export function connect(
     };
   }
 
+  if (plan.operation && !READ_OPERATIONS.has(plan.operation) && !person.canUseServices) {
+    return {
+      established: false,
+      permissionUsed: "none",
+      detail: `${person.name} is not allowed to change ${service.name}.`,
+      needsApproval: false,
+    };
+  }
+
   if (!person.canUseServices) {
     return {
       established: false,
       permissionUsed: "none",
       detail: `${person.name} is not allowed to use ${service.name}.`,
+      needsApproval: false,
+    };
+  }
+
+  if (plan.operation && !READ_OPERATIONS.has(plan.operation)) {
+    return {
+      established: true,
+      permissionUsed: "service-change",
+      detail: `Connected to ${service.name} with service-change.`,
       needsApproval: false,
     };
   }

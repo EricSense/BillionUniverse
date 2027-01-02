@@ -31,10 +31,10 @@ function save(next: UniverseState, personId: PersonId): UniverseView {
 }
 
 function viewer(personId: string): PersonId {
-  return isPersonId(personId) ? personId : "ken";
+  return isPersonId(personId) ? personId : "you";
 }
 
-export function readUniverse(personId = "ken"): UniverseView {
+export function readUniverse(personId = "you"): UniverseView {
   return viewFor(state(), viewer(personId));
 }
 
@@ -49,7 +49,7 @@ export async function submitAsk(
   ask: string,
 ): Promise<{ universe: UniverseView; error?: string }> {
   if (!isPersonId(personId)) {
-    return { universe: readUniverse(), error: "personId must be mira, ken, or ruth." };
+    return { universe: readUniverse(), error: "personId must be you, mira, ken, or ruth." };
   }
   if (typeof ask !== "string" || ask.trim().length === 0) {
     return { universe: readUniverse(personId), error: "Ask the universe." };
@@ -67,7 +67,7 @@ export async function submitDecision(
   approve: boolean,
 ): Promise<{ universe: UniverseView; error?: string }> {
   if (!isPersonId(personId)) {
-    return { universe: readUniverse(), error: "personId must be mira, ken, or ruth." };
+    return { universe: readUniverse(), error: "personId must be you, mira, ken, or ruth." };
   }
   try {
     const next = await decideReach(state(), personId as PersonId, reachId, approve);

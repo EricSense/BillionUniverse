@@ -7,12 +7,20 @@ import type { PersonId, ReachOutcome, UniverseView } from "@/lib/reach/types";
 const ASKS = [
   "Retrieve the Wikipedia summary of the iPhone",
   "Look up the Billion Universe repository",
+  "Read the notice",
   "Retrieve the inspection report",
   "Look up order 1842",
   "Total the March ledger",
-  "Read the notice",
   "Open the restricted archive",
   "Find a tide table for Europa",
+];
+
+const TRY_PATH = [
+  "Ask for the Wikipedia summary of the iPhone. Reach should return the live record.",
+  "Ask for the Billion Universe repository. Reach should confirm the public repository.",
+  "Ask for the inspection report. As a customer, that capability stays closed.",
+  "Switch to Mira Sol and retrieve the inspection report. The demonstration universe can carry that ask.",
+  "Read the accountable outcome: asked, found, allowed, happened, and whether anything changed.",
 ];
 
 const LAYERS = [
@@ -30,7 +38,7 @@ function latest(universe: UniverseView | null): ReachOutcome | null {
 
 export function ReachApp() {
   const [universe, setUniverse] = useState<UniverseView | null>(null);
-  const [personId, setPersonId] = useState<PersonId>("mira");
+  const [personId, setPersonId] = useState<PersonId>("you");
   const [intention, setIntention] = useState(ASKS[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +89,12 @@ export function ReachApp() {
     void send("/api/reach", { personId, ask: intention });
   }
 
+  async function resetUniverse() {
+    setPersonId("you");
+    setIntention(ASKS[0]);
+    await send("/api/reset", { personId: "you" });
+  }
+
   return (
     <div className="page">
       <header className="top">
@@ -101,6 +115,30 @@ export function ReachApp() {
 
       <section className="birth">
         <article>
+          <p className="eyebrow">The problem</p>
+          <h2>The result lives somewhere else</h2>
+          <p>
+            A person can want an answer, a file, a record, or a finished piece
+            of work, and still be stopped by the screen in front of them. The
+            capability sits in another site, document, computer, company, or
+            machine. Today the person has to know where it is, how to get in,
+            and whether the result can be trusted.
+          </p>
+        </article>
+        <article>
+          <p className="eyebrow">The solution</p>
+          <h2>Reach brings the result back</h2>
+          <p>
+            Billion Universe takes the ask, finds the capability, uses only
+            what is allowed, performs the work, and returns what actually
+            happened. The person does not need to know which system holds the
+            result.
+          </p>
+        </article>
+      </section>
+
+      <section className="birth">
+        <article>
           <p className="eyebrow">The change</p>
           <h2>One ask reaches the universe</h2>
           <p>
@@ -118,6 +156,22 @@ export function ReachApp() {
             Reach, permission, execution, and a verified result.
           </p>
         </article>
+      </section>
+
+      <section className="try-path">
+        <p className="eyebrow">How to try it</p>
+        <h2>A customer can test Reach here</h2>
+        <p>
+          Arrive as yourself. Ask for something beyond this screen. Read the
+          accountable outcome. Public knowledge and public code are real.
+          The other capabilities show permission, execution, and verification
+          in a first connected universe.
+        </p>
+        <ol>
+          {TRY_PATH.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
       </section>
 
       <main className="stage">
@@ -153,7 +207,7 @@ export function ReachApp() {
                 type="button"
                 className="ghost"
                 disabled={busy}
-                onClick={() => void send("/api/reset", { personId })}
+                onClick={() => void resetUniverse()}
               >
                 Reset the universe
               </button>

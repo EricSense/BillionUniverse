@@ -153,6 +153,43 @@ describe("Billion Universe change", () => {
     expect(second.state.outcomes.map((item) => item.id)).toEqual(["reach_0002", "reach_0001"]);
   });
 
+  it("lets a customer retrieve public knowledge and keeps closed records shut", async () => {
+    setFetcher(async (input) => {
+      const url = String(input);
+      expect(url).toContain("en.wikipedia.org/api/rest_v1/page/summary/");
+      return new Response(
+        JSON.stringify({
+          title: "IPhone",
+          displaytitle: "iPhone",
+          extract: "The iPhone is a line of smartphones developed and marketed by Apple.",
+          content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/IPhone" } },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const asked = await reach(
+      createUniverse(),
+      "you",
+      "Retrieve the Wikipedia summary of the iPhone",
+    );
+    expect(asked.outcome.status).toBe("retrieved");
+    expect(asked.outcome.personName).toBe("You");
+    expect(asked.outcome.permissionUsed).toBe("public-read");
+    expect(asked.outcome.returned).toContain("iPhone:");
+
+    const denied = await reach(asked.state, "you", "Retrieve the inspection report");
+    expect(denied.outcome.status).toBe("denied");
+    expect(denied.outcome.accountable).toContain("You are not allowed");
+    expect(denied.outcome.returned).toBe("Nothing came back.");
+    expect(denied.outcome.before).toBe("This capability stayed closed.");
+
+    const view = viewFor(denied.state, "you");
+    expect(view.world.report.body).toBe("");
+    expect(view.world.order.destination).toBe("");
+    expect(view.people[0]?.id).toBe("you");
+  });
+
   it("retrieves a real public knowledge summary and verifies it", async () => {
     setFetcher(async (input) => {
       const url = String(input);
